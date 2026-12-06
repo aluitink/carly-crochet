@@ -140,7 +140,7 @@ function CatalogGrid({ items }: { items: CatalogItem[] }) {
       ? <ZoomImage src={`/api/catalog/${encodeURIComponent(item.slug)}/image`} alt={item.title} />
       : <div className="image-placeholder">CHCC</div>}
     <div className="card-body"><div className="card-meta"><span>CHCC / COLLECTION</span><span>NO. {String(index + 1).padStart(2, "0")}</span></div>
-      <h3><a href={`/collection/${encodeURIComponent(item.slug)}`}>{item.title} <span aria-hidden="true">↗</span></a></h3><p>{item.summary}</p>
+      <h3><a href={`/collection/${encodeURIComponent(item.slug)}`}>{item.title}</a></h3><p>{item.summary}</p>
     </div>
   </article>)}</div>;
 }
@@ -203,7 +203,7 @@ function PostGrid({ posts, heading: Heading }: { posts: Post[]; heading: "h2" | 
   return <div className="grid">{posts.map((post) =>
     <article className="card" key={post.slug}>
       {post.imageId && <ZoomImage src={`/api/media/${encodeURIComponent(post.imageId)}`} alt={post.title} />}
-      <div className="card-body"><time dateTime={post.date}>{post.date}</time><Heading><a href={`/blog/${encodeURIComponent(post.slug)}`}>{post.title} <span aria-hidden="true">↗</span></a></Heading><p>{post.summary}</p>
+      <div className="card-body"><time dateTime={post.date}>{post.date}</time><Heading><a href={`/blog/${encodeURIComponent(post.slug)}`}>{post.title}</a></Heading><p>{post.summary}</p>
         <a href={`/blog/${encodeURIComponent(post.slug)}`}>Read post</a></div>
     </article>)}</div>;
 }
