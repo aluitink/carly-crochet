@@ -5,7 +5,7 @@ import { z } from "zod";
 import { CmsError, ContentService, slugSchema } from "../../packages/cms-core/src/index";
 import { BlobDocumentStore } from "../../packages/cms-azure-storage/src/index";
 import {
-  catalogItemSchema, pageSchema, postSchema, siteThemeSchema,
+  catalogImages, catalogItemSchema, pageSchema, postSchema, siteThemeSchema,
   type SiteTheme,
 } from "../../packages/catalog-model/src/index";
 
@@ -310,7 +310,7 @@ app.http("publicMedia", {
     const reference = new RegExp(`/api/media/${id}(?![a-zA-Z0-9-])`, "i");
     const referenced = pages.some((page) => "body" in page && reference.test(page.body))
       || posts.some((post) => "body" in post && (reference.test(post.body) || ("imageId" in post && post.imageId === id)))
-      || items.some((item) => item.imageId === id || reference.test(item.description));
+      || items.some((item) => catalogImages(item).includes(id) || reference.test(item.description));
     if (!referenced) throw new CmsError(404, "Image not found.");
     return image(id);
   }),

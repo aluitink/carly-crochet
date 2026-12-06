@@ -20,12 +20,14 @@ type ContentTypes = { pages: Page; posts: Post };
 type Kind = keyof ContentTypes;
 type SavedContent<K extends Kind> = Versioned<Document<ContentTypes[K]>>;
 type SavedTheme = SiteTheme & { etag: string | null };
+const editorItemsUrl = "/api/editor/items";
 
 export const cmsClient = {
   catalog: () => request<CatalogItem[]>("/api/catalog"),
   catalogItem: (slug: string) => request<CatalogItem>(`/api/catalog/${encodeURIComponent(slug)}`),
-  drafts: () => request<SavedItem[]>("/api/editor/items"),
-  create: (item: CatalogItem) => request<SavedItem>("/api/editor/items", {
+  checkEditorAccess: () => fetch(editorItemsUrl, { credentials: "same-origin" }),
+  drafts: () => request<SavedItem[]>(editorItemsUrl),
+  create: (item: CatalogItem) => request<SavedItem>(editorItemsUrl, {
     method: "POST", headers: writeHeaders, body: JSON.stringify(item),
   }),
   save: (item: CatalogItem, etag: string) => request<SavedItem>(`/api/editor/items/${encodeURIComponent(item.slug)}`, {

@@ -7,9 +7,22 @@ export const catalogItemSchema = z.object({
   summary: z.string().trim().max(300),
   description: z.string().max(20000),
   imageId: z.uuid().nullable(),
+  imageIds: z.array(z.uuid()).optional(),
+}).superRefine((item, ctx) => {
+  if (!item.imageIds) return;
+  if (new Set(item.imageIds).size !== item.imageIds.length) {
+    ctx.addIssue({ code: "custom", path: ["imageIds"], message: "Images must be unique." });
+  }
+  if (item.imageIds.length ? !item.imageId || !item.imageIds.includes(item.imageId) : item.imageId !== null) {
+    ctx.addIssue({ code: "custom", path: ["imageId"], message: "Select a primary image from the gallery." });
+  }
 });
 
 export type CatalogItem = z.infer<typeof catalogItemSchema>;
+
+export function catalogImages(item: CatalogItem): string[] {
+  return item.imageIds ?? (item.imageId ? [item.imageId] : []);
+}
 
 export const pageSchema = z.object({
   slug: slugSchema,

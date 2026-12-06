@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Markdown from "react-markdown";
 import {
-  catalogItemSchema, type CatalogItem, type ThemePalette,
+  catalogImages, catalogItemSchema, type CatalogItem, type ThemePalette,
 } from "../packages/catalog-model/src/index";
 import type { Document, Versioned } from "../packages/cms-core/src/index";
 import { cmsClient } from "../packages/cms-client/src/index";
@@ -9,14 +9,14 @@ import { ContentEditor } from "./content-editor";
 import { MediaPicker } from "./media-picker";
 
 type Saved = Versioned<Document<CatalogItem>>;
-const emptyItem: CatalogItem = { slug: "", title: "", summary: "", description: "", imageId: null };
+const emptyItem: CatalogItem = { slug: "", title: "", summary: "", description: "", imageId: null, imageIds: [] };
 
 export function Admin() {
   const [authChecked, setAuthChecked] = useState(false);
   const [section, setSection] = useState<"items" | "pages" | "posts" | "appearance">("items");
 
   useEffect(() => {
-    fetch("/api/editor/drafts", { method: "HEAD" })
+    cmsClient.checkEditorAccess()
       .then((res) => {
         if (res.status === 401) {
           const redirect = encodeURIComponent(location.pathname + location.search);
@@ -205,9 +205,23 @@ function CatalogEditor() {
             <label>Summary<textarea rows={2} value={item.summary} onChange={(e) => update({ summary: e.target.value })} disabled={busy} /></label>
             <label>Description <small>Markdown is supported.</small>
               <textarea rows={9} value={item.description} onChange={(e) => update({ description: e.target.value })} disabled={busy} /></label>
-            <MediaPicker disabled={busy} onBusyChange={setBusy} onSelect={(id) => update({ imageId: id })} />
-            {item.imageId && <div><img className="preview-image" src={`/api/editor/images/${encodeURIComponent(item.imageId)}`} alt="Selected catalog image" />
-              <button type="button" className="text-button" disabled={busy} onClick={() => update({ imageId: null })}>Remove image</button></div>}
+            <div>
+              <strong>Item images</strong>
+              <p>Choose images for the item page and select a primary image for the collection.</p>
+              <MediaPicker disabled={busy} onBusyChange={setBusy} selectLabel="Add image" onSelect={(id) => {
+                const images = catalogImages(item);
+                if (!images.includes(id)) update({ imageIds: [...images, id], imageId: item.imageId ?? id });
+              }} />
+              <div className="catalog-image-list">{catalogImages(item).map((id, index) => <div key={id} className="catalog-image">
+                <img className="preview-image" src={`/api/editor/images/${encodeURIComponent(id)}`} alt={`Item image ${index + 1}`} />
+                <label className="check-label"><input type="radio" name="primary-image" checked={item.imageId === id}
+                  disabled={busy} onChange={() => update({ imageId: id, imageIds: catalogImages(item) })} /> Primary image</label>
+                <button type="button" className="text-button" disabled={busy} onClick={() => {
+                  const remaining = catalogImages(item).filter((imageId) => imageId !== id);
+                  update({ imageIds: remaining, imageId: item.imageId === id ? remaining[0] ?? null : item.imageId });
+                }}>Remove image</button>
+              </div>)}</div>
+            </div>
             <div className="actions"><button type="submit" disabled={busy}>Save draft</button>
               <button type="button" disabled={busy || !saved || dirty} onClick={() => void publish(true)}>Publish saved draft</button>
               <button type="button" disabled={busy || !saved?.value.published || dirty} onClick={() => void publish(false)}>Unpublish</button>

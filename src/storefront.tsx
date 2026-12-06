@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CatalogItem, Page, Post } from "../packages/catalog-model/src/index";
+import { catalogImages } from "../packages/catalog-model/src/index";
 import { cmsClient } from "../packages/cms-client/src/index";
 import { ImageViewerProvider, ViewerMarkdown, ZoomImage } from "./image-viewer";
 
@@ -138,7 +139,9 @@ function CatalogItemView({ slug }: { slug: string }) {
   return <main className="collection">
     {error ? <p role="alert">Could not load catalog item: {error}</p> : !item ? <p>Loading catalog item…</p>
       : <article className="content-article"><p className="eyebrow">The collection / A closer look</p><h1>{item.title}</h1><p className="article-lede">{item.summary}</p>
-        {item.imageId && <ZoomImage className="post-image" src={`/api/catalog/${encodeURIComponent(item.slug)}/image`} alt={item.title} />}
+        <div className="catalog-gallery">{catalogImages(item).map((id, index) =>
+          <ZoomImage key={id} className="post-image" src={`/api/media/${encodeURIComponent(id)}`}
+            alt={`${item.title} - image ${index + 1}`} />)}</div>
         <div className="markdown"><ViewerMarkdown>{item.description}</ViewerMarkdown></div>
         <a href={`mailto:hello@example.com?subject=${encodeURIComponent(`Inquiry: ${item.title}`)}`}>Ask about this item →</a>
       </article>}

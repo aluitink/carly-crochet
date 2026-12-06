@@ -84,6 +84,7 @@ describe("catalog with Azure Blob Storage", () => {
   it("routes editor requests to registered functions behind the editor role", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}"));
     try {
+      await cmsClient.checkEditorAccess();
       await cmsClient.drafts();
       await cmsClient.create(item);
       await cmsClient.save(item, '"revision"');
@@ -116,6 +117,8 @@ describe("catalog with Azure Blob Storage", () => {
       }
 
       expect(registered.get("adminImage")?.route).toBe("editor/images/{id}");
+      expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/editor/items");
+      expect(fetchMock.mock.calls[0]?.[1]?.method ?? "GET").toBe("GET");
       expect(registered.get("editorTheme")?.route).toBe("editor/theme");
       expect(staticWebAppConfig.routes).toContainEqual({ route: "/api/editor/*", allowedRoles: ["editor"] });
     } finally {
@@ -186,6 +189,9 @@ describe("catalog with Azure Blob Storage", () => {
     const created = await invoke("adminItems", { method: "POST", headers, body: { string: JSON.stringify(draft) } });
     expect(created.status).toBe(201);
     const { etag } = created.jsonBody as { etag: string };
+    const drafts = await invoke("adminItems", { method: "GET", headers });
+    expect(drafts.status ?? 200).toBe(200);
+    expect(drafts.jsonBody).toContainEqual(created.jsonBody);
     const before = await invoke("catalog", { method: "GET" });
     expect(before.jsonBody).not.toContainEqual(draft);
     const published = await invoke("adminPublish", {
@@ -234,8 +240,39 @@ describe("catalog with Azure Blob Storage", () => {
     expect((await invoke("adminImage", { method: "GET", params: { id }, headers })).body).toEqual(bytes);
     const published = await service.setPublished("image-item", true, created.etag);
     expect((await invoke("publicImage", { method: "GET", params: { slug: "image-item" } })).body).toEqual(bytes);
+    expect((await invoke("publicMedia", { method: "GET", params: { id } })).body).toEqual(bytes);
     await service.setPublished("image-item", false, published.etag);
     expect((await invoke("publicImage", { method: "GET", params: { slug: "image-item" } })).status).toBe(404);
+    expect((await invoke("publicMedia", { method: "GET", params: { id } })).status).toBe(404);
+  });
+
+  it("publishes gallery images and switches the storefront image only on republish", async () => {
+    const headers = { "x-ms-client-principal": editor, "x-cms-request": "1" };
+    const firstBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1]);
+    const secondBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 2]);
+    const first = (await invoke("uploadImage", { method: "POST", headers, body: { bytes: firstBytes } })).jsonBody as { id: string };
+    const second = (await invoke("uploadImage", { method: "POST", headers, body: { bytes: secondBytes } })).jsonBody as { id: string };
+    const draft = { ...item, slug: "gallery-item", imageId: first.id, imageIds: [first.id, second.id] };
+    const service = new ContentService(catalogItemSchema, new BlobDocumentStore(connection, catalogItemSchema));
+
+    expect(catalogItemSchema.safeParse({ ...draft, imageIds: [first.id, first.id] }).success).toBe(false);
+    expect(catalogItemSchema.safeParse({ ...draft, imageId: null }).success).toBe(false);
+    expect(catalogItemSchema.safeParse({ ...draft, imageIds: [] }).success).toBe(false);
+    expect(catalogItemSchema.safeParse({ ...draft, imageIds: [second.id] }).success).toBe(false);
+    const created = await service.create(draft);
+    expect((await invoke("publicMedia", { method: "GET", params: { id: second.id } })).status).toBe(404);
+    const published = await service.setPublished(draft.slug, true, created.etag);
+    expect((await invoke("catalogItem", { method: "GET", params: { slug: draft.slug } })).jsonBody).toEqual(draft);
+    expect((await invoke("publicMedia", { method: "GET", params: { id: second.id } })).body).toEqual(secondBytes);
+    expect((await invoke("publicImage", { method: "GET", params: { slug: draft.slug } })).body).toEqual(firstBytes);
+
+    const updated = await service.save(draft.slug, { ...draft, imageId: second.id, imageIds: [second.id] }, published.etag);
+    expect((await invoke("publicImage", { method: "GET", params: { slug: draft.slug } })).body).toEqual(firstBytes);
+    const republished = await service.setPublished(draft.slug, true, updated.etag);
+    expect((await invoke("publicImage", { method: "GET", params: { slug: draft.slug } })).body).toEqual(secondBytes);
+    expect((await invoke("publicMedia", { method: "GET", params: { id: first.id } })).status).toBe(404);
+    await service.setPublished(draft.slug, false, republished.etag);
+    expect((await invoke("publicMedia", { method: "GET", params: { id: second.id } })).status).toBe(404);
   });
 
   it("publishes pages and posts with shared media, preserving snapshots and permissions", async () => {
