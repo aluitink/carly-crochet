@@ -23,6 +23,7 @@ type SavedTheme = SiteTheme & { etag: string | null };
 
 export const cmsClient = {
   catalog: () => request<CatalogItem[]>("/api/catalog"),
+  catalogItem: (slug: string) => request<CatalogItem>(`/api/catalog/${encodeURIComponent(slug)}`),
   drafts: () => request<SavedItem[]>("/api/editor/items"),
   create: (item: CatalogItem) => request<SavedItem>("/api/editor/items", {
     method: "POST", headers: writeHeaders, body: JSON.stringify(item),

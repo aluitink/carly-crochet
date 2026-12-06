@@ -202,6 +202,19 @@ describe("catalog with Azure Blob Storage", () => {
     expect(stale.status).toBe(409);
   });
 
+  it("only returns the published snapshot for an individual catalog item", async () => {
+    const service = new ContentService(catalogItemSchema, new BlobDocumentStore(connection, catalogItemSchema));
+    const draft = { ...item, slug: "detail-item" };
+    const created = await service.create(draft);
+    expect((await invoke("catalogItem", { method: "GET", params: { slug: draft.slug } })).status).toBe(404);
+    const published = await service.setPublished(draft.slug, true, created.etag);
+    const updated = await service.save(draft.slug, { ...draft, title: "Private update" }, published.etag);
+    expect((await invoke("catalogItem", { method: "GET", params: { slug: draft.slug } })).jsonBody).toEqual(draft);
+    await service.setPublished(draft.slug, false, updated.etag);
+    expect((await invoke("catalogItem", { method: "GET", params: { slug: draft.slug } })).status).toBe(404);
+    expect((await invoke("catalogItem", { method: "GET", params: { slug: "missing" } })).status).toBe(404);
+  });
+
   it("serves images publicly only when referenced by published content", async () => {
     const headers = { "x-ms-client-principal": editor, "x-cms-request": "1" };
     const invalid = await invoke("uploadImage", { method: "POST", headers, body: { string: "not an image" } });

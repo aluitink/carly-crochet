@@ -140,6 +140,15 @@ app.http("catalog", {
   handler: route(async () => ({ jsonBody: await service().listPublished() })),
 });
 
+app.http("catalogItem", {
+  methods: ["GET"], authLevel: "anonymous", route: "catalog/{slug}",
+  handler: route(async (request) => {
+    const item = await service().getPublished(request.params.slug ?? "");
+    if (!item) throw new CmsError(404, "Catalog item not found.");
+    return { jsonBody: item };
+  }),
+});
+
 app.http("siteTheme", {
   methods: ["GET"], authLevel: "anonymous", route: "theme",
   handler: route(async () => {

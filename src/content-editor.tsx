@@ -97,6 +97,7 @@ export function ContentEditor({ kind }: { kind: Kind }) {
     const markdown = `![${alt.replace(/[\[\]\\]/g, "\\$&")}](/api/media/${id})`;
     setItem((current) => ({ ...current, body: current.body.slice(0, start) + markdown + current.body.slice(end) }));
     requestAnimationFrame(() => {
+      if (document.querySelector("dialog[open]")) return;
       textarea?.focus();
       textarea?.setSelectionRange(start + markdown.length, start + markdown.length);
     });
@@ -130,13 +131,14 @@ export function ContentEditor({ kind }: { kind: Kind }) {
             <label>Post date<input type="date" value={item.date} disabled={busy} required onChange={(e) => setItem({ ...item, date: e.target.value })} /></label>
             {item.imageId && <div><img className="preview-image" src={`/api/editor/images/${encodeURIComponent(item.imageId)}`} alt="Selected post image" />
               <button type="button" className="text-button" disabled={busy} onClick={() => setItem({ ...item, imageId: null })}>Remove cover image</button></div>}
-            <MediaPicker disabled={busy} onBusyChange={setBusy}
-              onSelect={(id) => setItem((current) => "imageId" in current ? { ...current, imageId: id } : current)} />
           </>}
           <label>Body <small>Markdown is supported.</small>
             <textarea ref={bodyRef} rows={12} value={item.body} disabled={busy}
               onChange={(e) => setItem((current) => ({ ...current, body: e.target.value }))} /></label>
-          <MediaPicker markdown disabled={busy} onBusyChange={setBusy} onSelect={insertImage} />
+          <MediaPicker disabled={busy} onBusyChange={setBusy} onInsert={insertImage} selectLabel="Choose cover image"
+            {...("imageId" in item ? {
+              onSelect: (id: string) => setItem((current) => "imageId" in current ? { ...current, imageId: id } : current),
+            } : {})} />
           <div className="actions">
             <button type="submit" disabled={busy}>Save draft</button>
             <button type="button" disabled={busy || !saved || dirty} onClick={() => void publish(true)}>Publish saved draft</button>
