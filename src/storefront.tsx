@@ -101,7 +101,7 @@ function Home() {
           {featured
             ? <a className="hero-link" href={`/collection/${encodeURIComponent(featured.slug)}`}>
                 <div className="hero-image"><img src={`/api/catalog/${encodeURIComponent(featured.slug)}/image`} alt={featured.title} /></div>
-                <div className="hero-caption"><span>A closer look <span aria-hidden="true">↗</span></span><span>{featured.title}</span></div>
+                <div className="hero-caption"><span>{featured.title} <span aria-hidden="true">↗</span></span></div>
               </a>
             : <><div className="hero-image"><div className="hero-image-placeholder" aria-hidden="true"><span>CHCC</span></div></div>
               <div className="hero-caption"><span>The collection / No. 01</span><span>Made one stitch at a time.</span></div></>}
