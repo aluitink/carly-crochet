@@ -206,15 +206,15 @@ footer span{float:right;letter-spacing:0;color:var(--footer-muted)}
 /* Storefront */
 .shell{background:var(--page-bg)}
 .shell :focus-visible{outline:2px solid var(--accent);outline-offset:4px}
-.storefront-topbar{min-height:88px;padding:18px 6%;background:var(--page-bg)}
-.storefront-topbar .brand{display:flex;align-items:center;gap:12px;line-height:1;text-decoration:none}
+.storefront-topbar,.admin-topbar{min-height:88px;padding:18px 6%;background:var(--page-bg)}
+.storefront-topbar .brand,.admin-topbar .brand{display:flex;align-items:center;gap:12px;line-height:1;text-decoration:none}
 .brand-mark{display:flex;flex-shrink:0;align-items:center;justify-content:center;width:43px;height:43px;border:1px solid var(--accent);border-radius:50%;font:italic 13px Georgia,serif;letter-spacing:-.04em;color:var(--text)}
 .brand-mark span{color:var(--accent)}
-.storefront-topbar .brand-name{color:var(--text);font-size:12px;letter-spacing:.16em;white-space:nowrap}
+.storefront-topbar .brand-name,.admin-topbar .brand-name{color:var(--text);font-size:12px;letter-spacing:.16em;white-space:nowrap}
 .brand-name small{display:block;margin-top:6px;color:var(--muted);font-size:9px;font-weight:400;letter-spacing:.11em;text-transform:uppercase}
-.storefront-topbar nav{align-items:center;gap:32px}
-.storefront-topbar nav a{position:relative;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:.04em}
-.storefront-topbar nav a:hover{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:7px}
+.storefront-topbar nav,.admin-topbar nav{align-items:center;gap:32px}
+.storefront-topbar nav a,.admin-topbar nav a{position:relative;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:.04em}
+.storefront-topbar nav a:hover,.admin-topbar nav a:hover{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:7px}
 .shell .hero{position:relative;display:grid;grid-template-columns:1fr .85fr;align-items:center;gap:7%;min-height:570px;padding:70px 9% 80px;background:var(--hero-bg);overflow:hidden}
 .hero-copy{position:relative;z-index:1}
 .shell .eyebrow{font-size:10px;letter-spacing:.19em}
@@ -304,6 +304,9 @@ footer span{float:right;letter-spacing:0;color:var(--footer-muted)}
   .storefront-topbar{min-height:72px;padding:12px 5%}
   .storefront-topbar>.brand{min-height:0;line-height:1}
   .storefront-topbar nav{align-items:stretch;gap:0;padding:12px 5%}
+  .admin-topbar{min-height:72px;padding:12px 5%}
+  .admin-topbar>.brand{min-height:0;line-height:1}
+  .admin-topbar nav{gap:16px}
   .shell .hero{grid-template-columns:1fr;gap:46px;padding:65px 5% 50px}
   .shell .hero h1{font-size:clamp(56px,12vw,80px)}
   .hero-visual{justify-self:center;width:calc(100% - 25px);margin-left:25px}

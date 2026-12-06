@@ -30,7 +30,10 @@ export function Admin() {
 
   if (!authChecked) return <div className="shell"><p>Loading…</p></div>;
   return <div className="shell">
-    <header className="topbar"><a className="brand admin-brand" href="/">Carly's Hand Crafted Crochet</a><nav><a href="/">View site</a> <a href="/.auth/logout">Sign out</a></nav></header>
+    <header className="topbar admin-topbar"><a className="brand" href="/" aria-label="Carly's Hand Crafted Crochet home">
+      <span className="brand-mark" aria-hidden="true">CHCC</span>
+      <span className="brand-name">CARLY'S<small>HAND CRAFTED CROCHET</small></span>
+    </a><nav aria-label="Admin navigation"><a href="/">View site</a><a href="/.auth/logout">Sign out</a></nav></header>
     <main className="admin">
       <p className="eyebrow">Content management</p><h1>Editor</h1>
       <nav className="actions editor-tabs" aria-label="Content type">
