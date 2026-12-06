@@ -10,6 +10,7 @@ export interface DocumentStore<T> {
   list(): Promise<Array<Versioned<Document<T>>>>;
   create(slug: string, value: Document<T>): Promise<Versioned<Document<T>>>;
   replace(slug: string, value: Document<T>, etag: string): Promise<Versioned<Document<T>>>;
+  delete(slug: string, etag: string): Promise<void>;
 }
 
 export class CmsError extends Error {
@@ -50,7 +51,7 @@ export class ContentService<T extends { slug: string }> {
     slugSchema.parse(slug);
     const draft = this.schema.parse(input);
     slugSchema.parse(draft.slug);
-    if (draft.slug !== slug) throw new CmsError(400, "A catalog item's slug cannot be changed.");
+    if (draft.slug !== slug) throw new CmsError(400, "A content item's slug cannot be changed.");
     const current = await this.requireDocument(slug);
     return this.store.replace(slug, { ...current.value, draft }, etag);
   }
@@ -63,10 +64,15 @@ export class ContentService<T extends { slug: string }> {
     }, etag);
   }
 
+  async delete(slug: string, etag: string): Promise<void> {
+    slugSchema.parse(slug);
+    await this.store.delete(slug, etag);
+  }
+
   private async requireDocument(slug: string): Promise<Versioned<Document<T>>> {
     slugSchema.parse(slug);
     const document = await this.store.get(slug);
-    if (!document) throw new CmsError(404, "Catalog item not found.");
+    if (!document) throw new CmsError(404, "Content item not found.");
     return document;
   }
 }

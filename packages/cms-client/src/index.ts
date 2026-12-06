@@ -1,5 +1,5 @@
 import type { Document, Versioned } from "../../cms-core/src/index";
-import type { CatalogItem } from "../../catalog-model/src/index";
+import type { CatalogItem, Page, Post } from "../../catalog-model/src/index";
 
 type SavedItem = Versioned<Document<CatalogItem>>;
 
@@ -16,6 +16,10 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 const writeHeaders = { "Content-Type": "application/json", "X-CMS-Request": "1" };
 
+type ContentTypes = { pages: Page; posts: Post };
+type Kind = keyof ContentTypes;
+type SavedContent<K extends Kind> = Versioned<Document<ContentTypes[K]>>;
+
 export const cmsClient = {
   catalog: () => request<CatalogItem[]>("/api/catalog"),
   drafts: () => request<SavedItem[]>("/api/editor/items"),
@@ -29,6 +33,31 @@ export const cmsClient = {
     `/api/editor/items/${encodeURIComponent(slug)}/${publish ? "publish" : "unpublish"}`,
     { method: "POST", headers: { ...writeHeaders, "If-Match": etag } },
   ),
+  deleteItem: (slug: string, etag: string) => request<{ deleted: boolean }>(
+    `/api/editor/items/${encodeURIComponent(slug)}`,
+    { method: "DELETE", headers: { ...writeHeaders, "If-Match": etag } },
+  ),
+  content: <K extends Kind>(kind: K) => request<ContentTypes[K][]>(`/api/content/${kind}`),
+  contentItem: <K extends Kind>(kind: K, slug: string) =>
+    request<ContentTypes[K]>(`/api/content/${kind}/${encodeURIComponent(slug)}`),
+  contentDrafts: <K extends Kind>(kind: K) => request<SavedContent<K>[]>(`/api/editor/content/${kind}`),
+  createContent: <K extends Kind>(kind: K, item: ContentTypes[K]) =>
+    request<SavedContent<K>>(`/api/editor/content/${kind}`, {
+      method: "POST", headers: writeHeaders, body: JSON.stringify(item),
+    }),
+  saveContent: <K extends Kind>(kind: K, item: ContentTypes[K], etag: string) =>
+    request<SavedContent<K>>(`/api/editor/content/${kind}/${encodeURIComponent(item.slug)}`, {
+      method: "PUT", headers: { ...writeHeaders, "If-Match": etag }, body: JSON.stringify(item),
+    }),
+  publishContent: <K extends Kind>(kind: K, slug: string, etag: string, publish: boolean) =>
+    request<SavedContent<K>>(`/api/editor/content/${kind}/${encodeURIComponent(slug)}/${publish ? "publish" : "unpublish"}`, {
+      method: "POST", headers: { ...writeHeaders, "If-Match": etag },
+    }),
+  deleteContent: (kind: Kind, slug: string, etag: string) => request<{ deleted: boolean }>(
+    `/api/editor/content/${kind}/${encodeURIComponent(slug)}`,
+    { method: "DELETE", headers: { ...writeHeaders, "If-Match": etag } },
+  ),
+  images: () => request<string[]>("/api/editor/images"),
   upload: (file: File) => request<{ id: string }>("/api/editor/images", {
     method: "POST", headers: { "X-CMS-Request": "1", "Content-Type": file.type || "application/octet-stream" }, body: file,
   }),

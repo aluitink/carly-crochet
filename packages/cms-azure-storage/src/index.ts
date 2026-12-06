@@ -10,13 +10,13 @@ export class BlobDocumentStore<T> implements DocumentStore<T> {
   private readonly container;
   private readonly documentSchema: z.ZodType<Document<T>>;
 
-  constructor(connectionString: string, schema: z.ZodType<T>) {
+  constructor(connectionString: string, schema: z.ZodType<T>, private readonly prefix = "items") {
     this.container = BlobServiceClient.fromConnectionString(connectionString).getContainerClient("cms-content");
     this.documentSchema = z.object({ draft: schema, published: schema.nullable() });
   }
 
   private blob(slug: string) {
-    return this.container.getBlockBlobClient(`items/${slug}.json`);
+    return this.container.getBlockBlobClient(`${this.prefix}/${slug}.json`);
   }
 
   async get(slug: string): Promise<Versioned<Document<T>> | null> {
@@ -42,9 +42,10 @@ export class BlobDocumentStore<T> implements DocumentStore<T> {
   async list(): Promise<Array<Versioned<Document<T>>>> {
     await this.container.createIfNotExists();
     const documents: Array<Versioned<Document<T>>> = [];
-    for await (const blob of this.container.listBlobsFlat({ prefix: "items/" })) {
+    const prefix = `${this.prefix}/`;
+    for await (const blob of this.container.listBlobsFlat({ prefix })) {
       if (!blob.name.endsWith(".json")) continue;
-      const document = await this.get(blob.name.slice(6, -5));
+      const document = await this.get(blob.name.slice(prefix.length, -5));
       if (document) documents.push(document);
     }
     return documents;
@@ -57,6 +58,19 @@ export class BlobDocumentStore<T> implements DocumentStore<T> {
   async replace(slug: string, value: Document<T>, etag: string): Promise<Versioned<Document<T>>> {
     if (!etag || etag === "*") throw new CmsError(400, "A specific revision is required.");
     return this.write(slug, value, { ifMatch: etag });
+  }
+
+  async delete(slug: string, etag: string): Promise<void> {
+    if (!etag || etag === "*") throw new CmsError(400, "A specific revision is required.");
+    try {
+      await this.blob(slug).delete({ conditions: { ifMatch: etag } });
+    } catch (error) {
+      if (isStatus(error, 404)) throw new CmsError(404, "Content item not found.");
+      if (isStatus(error, 409) || isStatus(error, 412)) {
+        throw new CmsError(409, "This item changed. Reload before trying again.");
+      }
+      throw error;
+    }
   }
 
   private async write(slug: string, value: Document<T>, conditions: { ifMatch?: string; ifNoneMatch?: string }): Promise<Versioned<Document<T>>> {

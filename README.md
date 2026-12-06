@@ -1,6 +1,6 @@
 # Catalog CMS starter
 
-A small headless CMS and sample catalog for Azure Static Web Apps. Editors create drafts, upload images, and publish catalog items; the public storefront only reads published content. The sample contact address and design are placeholders.
+A small headless CMS and sample catalog for Azure Static Web Apps. Editors manage catalog items, pages, and blog posts as drafts, upload images, and publish content; the public storefront only reads published content. The sample contact address and design are placeholders.
 
 ## Structure
 
@@ -57,9 +57,13 @@ Open `http://localhost:4280`, not the Vite port. Follow the local sign-in flow a
 
 ## Publishing
 
-Create an item in the editor and save its draft. Publishing copies that saved draft into the public snapshot; later edits are private until republished. The editor requires the current blob ETag to save or publish, so concurrent changes return a conflict rather than silently overwriting one another. Reload and reconcile your draft after a conflict.
+Create a catalog item, page, or blog post in the editor and save its draft. Publishing copies that saved draft into the public snapshot; later edits are private until republished. Unpublishing removes the public snapshot but retains the draft. Deleting permanently removes both draft and public snapshot after confirmation; uploaded images are retained. The editor requires the current blob ETag to save, publish, unpublish, or delete, so concurrent changes return a conflict rather than silently overwriting one another. Reload and reconcile your draft after a conflict.
 
-Images are stored privately and served through the API. A public image is available only while referenced by a published item; editors can preview uploaded images. Uploads accept PNG, JPEG, or WebP signatures up to 10 MB. Unused uploads are not automatically deleted.
+Pages have immutable slugs and are available at `/pages/{slug}` once published. Select **Include in menu** and set a menu order to add a page to the flat navigation; lower numbers appear first, with titles and slugs breaking ties. Menu changes take effect when the page is published. The existing home/catalog page and the blog link remain in the navigation. Blog posts are listed at `/blog`, newest post date first, and each published post is available at `/blog/{slug}`.
+
+The shared image library lets editors upload and select images for catalog items and post covers, or insert images with descriptions into page and post Markdown at the cursor. Use **Refresh library** to see images uploaded in another editor section. Images are stored privately and served through the API. A public image is available only while referenced by published content; editors can preview uploaded images before publication. Uploads accept PNG, JPEG, or WebP signatures up to 10 MB. Unused uploads are not automatically deleted.
+
+Published pages and posts are also available through `/api/content/pages` and `/api/content/posts`, with individual documents at `/api/content/{pages|posts}/{slug}`. Shared images use `/api/media/{id}`; existing catalog API paths remain unchanged.
 
 ## Deploy to Azure
 
@@ -73,7 +77,7 @@ Static Web Apps application settings can also be present in preview environments
 
 ## Current limits
 
-This is a foundational slice, not a finished production CMS: there is no delete, media cleanup, search, pagination, audit history, scheduled publishing, or customizable editor field registry. Listing reads each stored item and is intended for small catalogs. Configure backup and recovery before using it for important content. Changes to content schemas may require data migrations.
+This is a foundational slice, not a finished production CMS: there is no media cleanup, search, pagination, audit history, scheduled publishing, or customizable editor field registry. Listing reads each stored document, and public shared-image requests check published content for references; this is intended for small sites. Configure backup and recovery before using it for important content. Changes to content schemas may require data migrations.
 
 The API trusts the Static Web Apps authentication gateway to supply `x-ms-client-principal`; do not expose the Functions host directly or trust that header from an untrusted proxy. Admin mutations require a custom request header as CSRF protection; do not enable permissive cross-origin API access. Markdown is rendered without raw HTML.
 

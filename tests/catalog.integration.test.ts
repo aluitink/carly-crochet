@@ -90,6 +90,14 @@ describe("catalog with Azure Blob Storage", () => {
       await cmsClient.publish(item.slug, '"revision"', true);
       await cmsClient.publish(item.slug, '"revision"', false);
       await cmsClient.upload(new File(["image"], "image.png"));
+      await cmsClient.images();
+      await cmsClient.deleteItem(item.slug, '"revision"');
+      const page = { slug: "about", title: "About", body: "", showInMenu: true, menuOrder: 1 };
+      await cmsClient.contentDrafts("pages");
+      await cmsClient.createContent("pages", page);
+      await cmsClient.saveContent("pages", page, '"revision"');
+      await cmsClient.publishContent("pages", page.slug, '"revision"', true);
+      await cmsClient.deleteContent("pages", page.slug, '"revision"');
 
       for (const [url, init] of fetchMock.mock.calls) {
         expect(typeof url).toBe("string");
@@ -183,5 +191,119 @@ describe("catalog with Azure Blob Storage", () => {
     expect((await invoke("publicImage", { method: "GET", params: { slug: "image-item" } })).body).toEqual(bytes);
     await service.setPublished("image-item", false, published.etag);
     expect((await invoke("publicImage", { method: "GET", params: { slug: "image-item" } })).status).toBe(404);
+  });
+
+  it("publishes pages and posts with shared media, preserving snapshots and permissions", async () => {
+    const headers = { "x-ms-client-principal": editor, "x-cms-request": "1" };
+    const bytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1]);
+    const uploaded = await invoke("uploadImage", { method: "POST", headers, body: { bytes } });
+    const { id } = uploaded.jsonBody as { id: string };
+    const page = { slug: "about", title: "About", body: `![Picture](/api/media/${id})`, showInMenu: true, menuOrder: 4 };
+    const post = { slug: "news", title: "News", summary: "News summary", body: "Post body", date: "2026-12-06", imageId: id };
+    expect((await invoke("uploadImage", { method: "GET" })).status).toBe(403);
+    expect((await invoke("uploadImage", { method: "GET", headers })).jsonBody).toContain(id);
+    expect((await invoke("editorContent", { method: "GET", params: { kind: "pages" } })).status).toBe(403);
+    expect((await invoke("editorContent", {
+      method: "POST", params: { kind: "pages" }, headers: { "x-ms-client-principal": editor },
+      body: { string: JSON.stringify(page) },
+    })).status).toBe(403);
+
+    const created = await invoke("editorContent", {
+      method: "POST", params: { kind: "pages" }, headers, body: { string: JSON.stringify(page) },
+    });
+    expect(created.status).toBe(201);
+    const createdEtag = (created.jsonBody as { etag: string }).etag;
+    expect((await invoke("contentItem", { method: "GET", params: { kind: "pages", slug: page.slug } })).status).toBe(404);
+    expect((await invoke("publicMedia", { method: "GET", params: { id } })).status).toBe(404);
+    const published = await invoke("editorContentPublish", {
+      method: "POST", params: { kind: "pages", slug: page.slug, action: "publish" },
+      headers: { ...headers, "if-match": createdEtag },
+    });
+    const publishedEtag = (published.jsonBody as { etag: string }).etag;
+    expect((await invoke("publicMedia", { method: "GET", params: { id } })).body).toEqual(bytes);
+    const updated = await invoke("editorContentItem", {
+      method: "PUT", params: { kind: "pages", slug: page.slug }, headers: { ...headers, "if-match": publishedEtag },
+      body: { string: JSON.stringify({ ...page, title: "New title", showInMenu: false }) },
+    });
+    const updatedEtag = (updated.jsonBody as { etag: string }).etag;
+    expect((await invoke("contentList", { method: "GET", params: { kind: "pages" } })).jsonBody).toContainEqual(page);
+    expect((await invoke("editorContentItem", {
+      method: "DELETE", params: { kind: "pages", slug: page.slug }, headers: { ...headers, "if-match": publishedEtag },
+    })).status).toBe(409);
+    const republished = await invoke("editorContentPublish", {
+      method: "POST", params: { kind: "pages", slug: page.slug, action: "publish" },
+      headers: { ...headers, "if-match": updatedEtag },
+    });
+    expect((await invoke("contentList", { method: "GET", params: { kind: "pages" } })).jsonBody)
+      .toContainEqual({ ...page, title: "New title", showInMenu: false });
+
+    const postCreated = await invoke("editorContent", {
+      method: "POST", params: { kind: "posts" }, headers, body: { string: JSON.stringify(post) },
+    });
+    const postEtag = (postCreated.jsonBody as { etag: string }).etag;
+    const postPublished = await invoke("editorContentPublish", {
+      method: "POST", params: { kind: "posts", slug: post.slug, action: "publish" },
+      headers: { ...headers, "if-match": postEtag },
+    });
+    expect((await invoke("contentItem", { method: "GET", params: { kind: "posts", slug: post.slug } })).jsonBody).toEqual(post);
+    const unpublished = await invoke("editorContentPublish", {
+      method: "POST", params: { kind: "pages", slug: page.slug, action: "unpublish" },
+      headers: { ...headers, "if-match": (republished.jsonBody as { etag: string }).etag },
+    });
+    expect((await invoke("contentItem", { method: "GET", params: { kind: "pages", slug: page.slug } })).status).toBe(404);
+    expect((await invoke("publicMedia", { method: "GET", params: { id } })).body).toEqual(bytes);
+    expect((await invoke("editorContentItem", {
+      method: "DELETE", params: { kind: "posts", slug: post.slug },
+      headers: { ...headers, "if-match": (postPublished.jsonBody as { etag: string }).etag },
+    })).jsonBody).toEqual({ deleted: true });
+    expect((await invoke("publicMedia", { method: "GET", params: { id } })).status).toBe(404);
+    expect((await invoke("adminImage", { method: "GET", params: { id }, headers })).body).toEqual(bytes);
+    expect((await invoke("editorContentItem", {
+      method: "DELETE", params: { kind: "pages", slug: page.slug },
+      headers: { ...headers, "if-match": (unpublished.jsonBody as { etag: string }).etag },
+    })).jsonBody).toEqual({ deleted: true });
+  });
+
+  it("only exposes post Markdown images from the published snapshot", async () => {
+    const headers = { "x-ms-client-principal": editor, "x-cms-request": "1" };
+    const bytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 2]);
+    const { id } = (await invoke("uploadImage", { method: "POST", headers, body: { bytes } })).jsonBody as { id: string };
+    const post = { slug: "markdown-image", title: "Markdown image", summary: "", body: `![Photo](/api/media/${id})`, date: "2026-12-06", imageId: null };
+    const created = await invoke("editorContent", {
+      method: "POST", headers, params: { kind: "posts" }, body: { string: JSON.stringify(post) },
+    });
+    expect((await invoke("publicMedia", { method: "GET", params: { id } })).status).toBe(404);
+    const published = await invoke("editorContentPublish", {
+      method: "POST", headers: { ...headers, "if-match": (created.jsonBody as { etag: string }).etag },
+      params: { kind: "posts", slug: post.slug, action: "publish" },
+    });
+    const updated = await invoke("editorContentItem", {
+      method: "PUT", headers: { ...headers, "if-match": (published.jsonBody as { etag: string }).etag },
+      params: { kind: "posts", slug: post.slug }, body: { string: JSON.stringify({ ...post, body: "No image" }) },
+    });
+    expect((await invoke("publicMedia", { method: "GET", params: { id } })).body).toEqual(bytes);
+    await invoke("editorContentPublish", {
+      method: "POST", headers: { ...headers, "if-match": (updated.jsonBody as { etag: string }).etag },
+      params: { kind: "posts", slug: post.slug, action: "publish" },
+    });
+    expect((await invoke("publicMedia", { method: "GET", params: { id } })).status).toBe(404);
+  });
+
+  it("deletes catalog content only with the current revision", async () => {
+    const headers = { "x-ms-client-principal": editor, "x-cms-request": "1" };
+    const draft = { ...item, slug: "delete-item" };
+    const created = await invoke("adminItems", { method: "POST", headers, body: { string: JSON.stringify(draft) } });
+    const createdEtag = (created.jsonBody as { etag: string }).etag;
+    const published = await invoke("adminPublish", {
+      method: "POST", params: { slug: draft.slug, action: "publish" }, headers: { ...headers, "if-match": createdEtag },
+    });
+    expect((await invoke("adminItem", {
+      method: "DELETE", params: { slug: draft.slug }, headers: { ...headers, "if-match": createdEtag },
+    })).status).toBe(409);
+    expect((await invoke("adminItem", {
+      method: "DELETE", params: { slug: draft.slug },
+      headers: { ...headers, "if-match": (published.jsonBody as { etag: string }).etag },
+    })).jsonBody).toEqual({ deleted: true });
+    expect((await invoke("catalog", { method: "GET" })).jsonBody).not.toContainEqual(draft);
   });
 });

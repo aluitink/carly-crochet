@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { CmsError, ContentService, slugSchema } from "../../packages/cms-core/src/index";
 import { BlobDocumentStore } from "../../packages/cms-azure-storage/src/index";
-import { catalogItemSchema } from "../../packages/catalog-model/src/index";
+import { catalogItemSchema, pageSchema, postSchema } from "../../packages/catalog-model/src/index";
 
 function connectionString(): string {
   const value = process.env.CMS_STORAGE_CONNECTION_STRING;
@@ -14,6 +14,12 @@ function connectionString(): string {
 
 function service() {
   return new ContentService(catalogItemSchema, new BlobDocumentStore(connectionString(), catalogItemSchema));
+}
+
+function contentService(kind: string) {
+  if (kind === "pages") return new ContentService(pageSchema, new BlobDocumentStore(connectionString(), pageSchema, "pages"));
+  if (kind === "posts") return new ContentService(postSchema, new BlobDocumentStore(connectionString(), postSchema, "posts"));
+  throw new CmsError(404, "Content type not found.");
 }
 
 function mediaContainer() {
@@ -82,10 +88,15 @@ app.http("adminItems", {
 });
 
 app.http("adminItem", {
-  methods: ["PUT"], authLevel: "anonymous", route: "editor/items/{slug}",
-  handler: route(async (request) => ({
-    jsonBody: await service().save(request.params.slug ?? "", await jsonBody(request), revision(request)),
-  }), true),
+  methods: ["PUT", "DELETE"], authLevel: "anonymous", route: "editor/items/{slug}",
+  handler: route(async (request) => {
+    const slug = request.params.slug ?? "";
+    if (request.method === "DELETE") {
+      await service().delete(slug, revision(request));
+      return { jsonBody: { deleted: true } };
+    }
+    return { jsonBody: await service().save(slug, await jsonBody(request), revision(request)) };
+  }, true),
 });
 
 app.http("adminPublish", {
@@ -97,6 +108,55 @@ app.http("adminPublish", {
   }, true),
 });
 
+app.http("contentList", {
+  methods: ["GET"], authLevel: "anonymous", route: "content/{kind}",
+  handler: route(async (request) => ({ jsonBody: await contentService(request.params.kind ?? "").listPublished() })),
+});
+
+app.http("contentItem", {
+  methods: ["GET"], authLevel: "anonymous", route: "content/{kind}/{slug}",
+  handler: route(async (request) => {
+    const item = await contentService(request.params.kind ?? "").getPublished(request.params.slug ?? "");
+    if (!item) throw new CmsError(404, "Content item not found.");
+    return { jsonBody: item };
+  }),
+});
+
+app.http("editorContent", {
+  methods: ["GET", "POST"], authLevel: "anonymous", route: "editor/content/{kind}",
+  handler: route(async (request) => {
+    const content = contentService(request.params.kind ?? "");
+    if (request.method === "GET") return { jsonBody: await content.listDrafts() };
+    return { status: 201, jsonBody: await content.create(await jsonBody(request)) };
+  }, true),
+});
+
+app.http("editorContentItem", {
+  methods: ["PUT", "DELETE"], authLevel: "anonymous", route: "editor/content/{kind}/{slug}",
+  handler: route(async (request) => {
+    const content = contentService(request.params.kind ?? "");
+    const slug = request.params.slug ?? "";
+    if (request.method === "DELETE") {
+      await content.delete(slug, revision(request));
+      return { jsonBody: { deleted: true } };
+    }
+    return { jsonBody: await content.save(slug, await jsonBody(request), revision(request)) };
+  }, true),
+});
+
+app.http("editorContentPublish", {
+  methods: ["POST"], authLevel: "anonymous", route: "editor/content/{kind}/{slug}/{action}",
+  handler: route(async (request) => {
+    const action = request.params.action;
+    if (action !== "publish" && action !== "unpublish") throw new CmsError(404, "Action not found.");
+    return {
+      jsonBody: await contentService(request.params.kind ?? "").setPublished(
+        request.params.slug ?? "", action === "publish", revision(request),
+      ),
+    };
+  }, true),
+});
+
 function imageType(bytes: Buffer): string | null {
   if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return "image/png";
   if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
@@ -105,8 +165,17 @@ function imageType(bytes: Buffer): string | null {
 }
 
 app.http("uploadImage", {
-  methods: ["POST"], authLevel: "anonymous", route: "editor/images",
+  methods: ["GET", "POST"], authLevel: "anonymous", route: "editor/images",
   handler: route(async (request) => {
+    if (request.method === "GET") {
+      const container = mediaContainer();
+      await container.createIfNotExists();
+      const ids: string[] = [];
+      for await (const blob of container.listBlobsFlat()) {
+        if (z.uuid().safeParse(blob.name).success) ids.push(blob.name);
+      }
+      return { jsonBody: ids };
+    }
     const declaredLength = Number(request.headers.get("content-length"));
     if (declaredLength > 10 * 1024 * 1024) throw new CmsError(413, "Images must be at most 10 MB.");
     const bytes = Buffer.from(await request.arrayBuffer());
@@ -141,6 +210,24 @@ async function image(id: string): Promise<HttpResponseInit> {
 app.http("adminImage", {
   methods: ["GET"], authLevel: "anonymous", route: "editor/images/{id}",
   handler: route(async (request) => image(request.params.id ?? ""), true),
+});
+
+app.http("publicMedia", {
+  methods: ["GET"], authLevel: "anonymous", route: "media/{id}",
+  handler: route(async (request) => {
+    const id = z.uuid().parse(request.params.id);
+    const [pages, posts, items] = await Promise.all([
+      contentService("pages").listPublished(),
+      contentService("posts").listPublished(),
+      service().listPublished(),
+    ]);
+    const reference = new RegExp(`/api/media/${id}(?![a-zA-Z0-9-])`, "i");
+    const referenced = pages.some((page) => "body" in page && reference.test(page.body))
+      || posts.some((post) => "body" in post && (reference.test(post.body) || ("imageId" in post && post.imageId === id)))
+      || items.some((item) => item.imageId === id || reference.test(item.description));
+    if (!referenced) throw new CmsError(404, "Image not found.");
+    return image(id);
+  }),
 });
 
 app.http("publicImage", {

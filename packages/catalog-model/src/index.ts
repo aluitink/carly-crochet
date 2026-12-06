@@ -10,3 +10,23 @@ export const catalogItemSchema = z.object({
 });
 
 export type CatalogItem = z.infer<typeof catalogItemSchema>;
+
+export const pageSchema = z.object({
+  slug: slugSchema,
+  title: z.string().trim().min(1).max(120),
+  body: z.string().max(50000),
+  showInMenu: z.boolean(),
+  menuOrder: z.number().int().min(0).max(10000),
+});
+
+export const postSchema = z.object({
+  slug: slugSchema,
+  title: z.string().trim().min(1).max(120),
+  summary: z.string().trim().max(300),
+  body: z.string().max(50000),
+  date: z.iso.date(),
+  imageId: z.uuid().nullable(),
+});
+
+export type Page = z.infer<typeof pageSchema>;
+export type Post = z.infer<typeof postSchema>;
