@@ -59,7 +59,7 @@ Open `http://localhost:4280`, not the Vite port. Follow the local sign-in flow a
 
 Create an item in the editor and save its draft. Publishing copies that saved draft into the public snapshot; later edits are private until republished. The editor requires the current blob ETag to save or publish, so concurrent changes return a conflict rather than silently overwriting one another. Reload and reconcile your draft after a conflict.
 
-Images are stored privately and served through the API. A public image is available only while referenced by a published item; editors can preview uploaded images. Uploads accept PNG, JPEG, or WebP signatures up to 2 MB. Unused uploads are not automatically deleted.
+Images are stored privately and served through the API. A public image is available only while referenced by a published item; editors can preview uploaded images. Uploads accept PNG, JPEG, or WebP signatures up to 10 MB. Unused uploads are not automatically deleted.
 
 ## Deploy to Azure
 

@@ -167,7 +167,7 @@ describe("catalog with Azure Blob Storage", () => {
     const invalid = await invoke("uploadImage", { method: "POST", headers, body: { string: "not an image" } });
     expect(invalid.status).toBe(400);
     const tooLarge = await invoke("uploadImage", {
-      method: "POST", headers, body: { bytes: Buffer.alloc(2 * 1024 * 1024 + 1) },
+      method: "POST", headers, body: { bytes: Buffer.alloc(10 * 1024 * 1024 + 1) },
     });
     expect(tooLarge.status).toBe(413);
     const bytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]);

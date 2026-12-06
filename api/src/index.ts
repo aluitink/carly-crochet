@@ -108,9 +108,9 @@ app.http("uploadImage", {
   methods: ["POST"], authLevel: "anonymous", route: "editor/images",
   handler: route(async (request) => {
     const declaredLength = Number(request.headers.get("content-length"));
-    if (declaredLength > 2 * 1024 * 1024) throw new CmsError(413, "Images must be at most 2 MB.");
+    if (declaredLength > 10 * 1024 * 1024) throw new CmsError(413, "Images must be at most 10 MB.");
     const bytes = Buffer.from(await request.arrayBuffer());
-    if (bytes.length > 2 * 1024 * 1024) throw new CmsError(413, "Images must be at most 2 MB.");
+    if (bytes.length > 10 * 1024 * 1024) throw new CmsError(413, "Images must be at most 10 MB.");
     const type = imageType(bytes);
     if (!type) throw new CmsError(400, "Upload a PNG, JPEG, or WebP image.");
     const id = randomUUID();

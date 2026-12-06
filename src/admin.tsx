@@ -96,7 +96,7 @@ export function Admin() {
             <label>Summary<textarea rows={2} value={item.summary} onChange={(e) => update({ summary: e.target.value })} disabled={busy} /></label>
             <label>Description <small>Markdown is supported.</small>
               <textarea rows={9} value={item.description} onChange={(e) => update({ description: e.target.value })} disabled={busy} /></label>
-            <label>Image <small>PNG, JPEG or WebP, up to 2 MB.</small>
+            <label>Image <small>PNG, JPEG or WebP, up to 10 MB.</small>
               <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => {
                 const file = e.target.files?.[0]; if (file) void upload(file); e.target.value = "";
               }} /></label>
