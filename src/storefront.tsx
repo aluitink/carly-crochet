@@ -17,7 +17,10 @@ export function Storefront() {
 
   useEffect(() => {
     cmsClient.theme()
-      .then(({ palette }) => { document.documentElement.dataset.theme = palette; })
+      .then(({ palette }) => {
+        document.documentElement.dataset.theme = palette;
+        try { localStorage.setItem("chcc-theme", palette); } catch {}
+      })
       .catch((err: Error) => setThemeError(err.message));
   }, []);
 
@@ -70,7 +73,7 @@ export function Storefront() {
       : <main className="collection"><h1>Page not found</h1></main>}
     <footer className="storefront-footer">
       <div><p className="footer-label">Made one stitch at a time.</p><div className="footer-brand">Carly's<br />Hand Crafted Crochet</div></div>
-      <div className="footer-end"><p>Come explore the collection.</p><a href="#top">Back to top ↑</a></div>
+      <div className="footer-end"><p>Come explore the collection.</p><a href="#top">Back to top ↑</a> <a href="/.auth/login/github">Log in</a></div>
     </footer>
   </div></ImageViewerProvider>;
 }
