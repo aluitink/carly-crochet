@@ -61,15 +61,15 @@ Create an item in the editor and save its draft. Publishing copies that saved dr
 
 Images are stored privately and served through the API. A public image is available only while referenced by a published item; editors can preview uploaded images. Uploads accept PNG, JPEG, or WebP signatures up to 2 MB. Unused uploads are not automatically deleted.
 
-## Later: deploy to Azure
+## Deploy to Azure
 
-1. Push the repository to GitHub. The included workflow builds and tests; it does not deploy.
+1. Push the repository to GitHub. The included deployment workflow builds and deploys the frontend and API; the separate CI workflow runs tests.
 2. Create an Azure Storage account and a Free-plan Static Web App. Disable public blob access. Storage is billed separately from Static Web Apps; configure a budget and appropriate blob backup/versioning.
 3. Configure `CMS_STORAGE_CONNECTION_STRING` as a **backend application setting** on the Static Web App. Use the private storage account connection string, never a frontend variable or committed file. This starter uses a connection string; it does not yet implement managed identity.
-4. Configure a GitHub Actions deployment using `Azure/static-web-apps-deploy@v1`. Run `npm ci`, `npm test`, `npm run build`, and `npm install --prefix api-dist --omit=dev` first. Set `app_location` to `dist`, `api_location` to `api-dist`, and both `skip_app_build` and `skip_api_build` to `true`; store the deployment token as a GitHub Actions secret.
+4. Configure the GitHub Actions deployment token secret for the Static Web App. The deployment workflow builds the app and API, installs the API's runtime dependency, and deploys `dist` and `api-dist` with both builds skipped in the deployment action.
 5. Invite trusted users through Static Web Apps role management with the `editor` role. Ordinary authenticated users do not have editor access. Verify sign-in, authorization, draft privacy, publishing, and image access in the deployed environment.
 
-Static Web Apps application settings can also be present in preview environments. Do not deploy pull-request previews against the production storage account: use isolated storage/settings or disable preview deployments. Review storage access and cost before accepting real content. A deployment has not been configured or verified in this starter.
+Static Web Apps application settings can also be present in preview environments. Do not deploy pull-request previews against the production storage account: use isolated storage/settings or disable preview deployments. Review storage access and cost before accepting real content.
 
 ## Current limits
 
