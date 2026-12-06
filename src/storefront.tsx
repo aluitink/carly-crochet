@@ -98,15 +98,13 @@ function Home() {
           <a className="button hero-button" href="#collection">Explore the collection <span aria-hidden="true">↗</span></a>
         </div>
         <div className="hero-visual">
-          <div className="hero-image">
-            {featured ? <img src={`/api/catalog/${encodeURIComponent(featured.slug)}/image`} alt={featured.title} />
-              : <div className="hero-image-placeholder" aria-hidden="true"><span>CHCC</span></div>}
-          </div>
-          <div className="hero-caption">
-            {featured
-              ? <a href={`/collection/${encodeURIComponent(featured.slug)}`}><span>A closer look <span aria-hidden="true">↗</span></span><span>{featured.title}</span></a>
-              : <><span>The collection / No. 01</span><span>Made one stitch at a time.</span></>}
-          </div>
+          {featured
+            ? <a className="hero-link" href={`/collection/${encodeURIComponent(featured.slug)}`}>
+                <div className="hero-image"><img src={`/api/catalog/${encodeURIComponent(featured.slug)}/image`} alt={featured.title} /></div>
+                <div className="hero-caption"><span>A closer look <span aria-hidden="true">↗</span></span><span>{featured.title}</span></div>
+              </a>
+            : <><div className="hero-image"><div className="hero-image-placeholder" aria-hidden="true"><span>CHCC</span></div></div>
+              <div className="hero-caption"><span>The collection / No. 01</span><span>Made one stitch at a time.</span></div></>}
           <span className="hero-stamp" aria-hidden="true">MADE<br />BY HAND <span>✳</span></span>
         </div>
       </section>
