@@ -27,7 +27,18 @@ npm test
 npm run build
 ```
 
-Tests start an isolated Azurite instance automatically. For interactive development, run the following in separate PowerShell terminals from the project root:
+Tests start an isolated Azurite instance automatically. For interactive development, use the one-command script:
+
+```powershell
+npm run dev:local
+```
+
+This builds the API, starts all four services (Azurite, Azure Functions, Vite, and SWA emulator), and waits for them to be ready. Press Ctrl+C to stop everything.
+
+<details>
+<summary>Manual setup (if you prefer separate terminals)</summary>
+
+Run the following in separate PowerShell terminals from the project root:
 
 ```powershell
 # 1. Local Blob Storage (data persists in the ignored .azurite folder)
@@ -52,6 +63,8 @@ npm run dev -- --port 5173 --strictPort
 # 4. Combine the frontend, API, and local authentication
 swa start http://127.0.0.1:5173 --api-location http://127.0.0.1:7071 --swa-config-location public
 ```
+
+</details>
 
 Open `http://localhost:4280`, not the Vite port. Follow the local sign-in flow and include the `editor` role in the emulated identity to use `/admin`. Vite reloads frontend changes; rebuild and restart Functions after changing API or shared code. Local emulated identities are not real authentication and must never be exposed to the internet.
 

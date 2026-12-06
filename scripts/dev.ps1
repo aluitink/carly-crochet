@@ -12,7 +12,7 @@ param(
   [int]$FuncPort = 7071
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 
@@ -33,11 +33,11 @@ foreach ($cmd in @("func", "swa")) {
 
 # --- Build --------------------------------------------------------------------
 Write-Host "`n[1/5] Building API..." -ForegroundColor Cyan
-& npm run build
+& npm run build 2>&1 | ForEach-Object { Write-Host "  $_" }
 if ($LASTEXITCODE -ne 0) { Write-Error "Build failed."; exit 1 }
 
 Write-Host "[2/5] Installing API runtime deps..." -ForegroundColor Cyan
-& npm install --prefix api-dist --omit=dev
+& npm install --prefix api-dist --omit=dev 2>&1 | ForEach-Object { Write-Host "  $_" }
 if ($LASTEXITCODE -ne 0) { Write-Error "API dependency install failed."; exit 1 }
 
 Copy-Item api\local.settings.example.json api-dist\local.settings.json -Force
@@ -76,26 +76,41 @@ trap { Stop-All; exit 1 }
 
 # --- Start services -----------------------------------------------------------
 Write-Host "[3/5] Starting Azurite (blob storage)..." -ForegroundColor Cyan
-$azurite = Start-Process -FilePath "npx" -ArgumentList "azurite --silent --disableTelemetry --location .azurite" `
-  -WorkingDirectory $Root -PassThru -WindowStyle Hidden
+# Use the local azurite binary directly via node to avoid npx resolution issues
+$azuriteBin = Join-Path $Root "node_modules\.bin\azurite.cmd"
+if (-not (Test-Path $azuriteBin)) {
+  # Fall back to global npx
+  $azurite = Start-Process -FilePath "npx" -ArgumentList "azurite --silent --disableTelemetry --location .azurite" `
+    -WorkingDirectory $Root -PassThru -WindowStyle Hidden
+} else {
+  $azurite = Start-Process -FilePath "cmd" -ArgumentList "/c `"$azuriteBin`" --silent --disableTelemetry --location .azurite" `
+    -WorkingDirectory $Root -PassThru -WindowStyle Hidden
+}
 $children += $azurite
 
 # Verify Azurite is up
 $azuriteUp = $false
-for ($i = 0; $i -lt 15; $i++) {
+for ($i = 0; $i -lt 20; $i++) {
   try {
-    $r = Invoke-WebRequest -Uri "http://127.0.0.1:10000/devstoreaccount1?comp=list" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+    $tcp = New-Object System.Net.Sockets.TcpClient
+    $tcp.Connect("127.0.0.1", 10000)
+    $tcp.Close()
     $azuriteUp = $true; break
   } catch {
-    if ($_.Exception.Response) { $azuriteUp = $true; break }  # 401 means it's up
+    if ($azurite.HasExited) { break }
     Start-Sleep -Seconds 1
   }
 }
-if (-not $azuriteUp) { Write-Error "Azurite did not start."; Stop-All; exit 1 }
+if (-not $azuriteUp) {
+  if ($azurite.HasExited) { Write-Error "Azurite process exited (code $($azurite.ExitCode))." }
+  else { Write-Error "Azurite did not respond on :10000." }
+  Stop-All; exit 1
+}
 Write-Host "      Azurite ready on :10000" -ForegroundColor Green
 
 Write-Host "[4/5] Starting Azure Functions..." -ForegroundColor Cyan
-$func = Start-Process -FilePath "func" -ArgumentList "start" `
+# Use cmd /c to ensure the func.cmd shim is resolved correctly
+$func = Start-Process -FilePath "cmd" -ArgumentList "/c func start" `
   -WorkingDirectory (Join-Path $Root "api-dist") -PassThru -WindowStyle Hidden
 $children += $func
 
@@ -103,10 +118,11 @@ $children += $func
 $funcUp = $false
 for ($i = 0; $i -lt 30; $i++) {
   try {
-    $r = Invoke-WebRequest -Uri "http://127.0.0.1:$FuncPort/api/catalog" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+    $tcp = New-Object System.Net.Sockets.TcpClient
+    $tcp.Connect("127.0.0.1", $FuncPort)
+    $tcp.Close()
     $funcUp = $true; break
   } catch {
-    if ($_.Exception.Response) { $funcUp = $true; break }
     Start-Sleep -Seconds 1
   }
 }
@@ -114,7 +130,7 @@ if (-not $funcUp) { Write-Error "Azure Functions did not start."; Stop-All; exit
 Write-Host "      Functions ready on :$FuncPort" -ForegroundColor Green
 
 Write-Host "[5/5] Starting Vite + SWA emulator..." -ForegroundColor Cyan
-$vite = Start-Process -FilePath "npm" -ArgumentList "run dev -- --port $VitePort --strictPort" `
+$vite = Start-Process -FilePath "cmd" -ArgumentList "/c npm run dev -- --port $VitePort --strictPort" `
   -WorkingDirectory $Root -PassThru -WindowStyle Hidden
 $children += $vite
 
@@ -122,7 +138,9 @@ $children += $vite
 $viteUp = $false
 for ($i = 0; $i -lt 15; $i++) {
   try {
-    $r = Invoke-WebRequest -Uri "http://127.0.0.1:$VitePort/" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+    $tcp = New-Object System.Net.Sockets.TcpClient
+    $tcp.Connect("127.0.0.1", $VitePort)
+    $tcp.Close()
     $viteUp = $true; break
   } catch { Start-Sleep -Seconds 1 }
 }
@@ -141,8 +159,8 @@ Write-Host "  Press Ctrl+C to stop everything." -ForegroundColor Yellow
 Write-Host "============================================" -ForegroundColor Green
 Write-Host ""
 
-$swa = Start-Process -FilePath "swa" `
-  -ArgumentList "start http://127.0.0.1:$VitePort --api-location http://127.0.0.1:$FuncPort --swa-config-location public" `
+$swa = Start-Process -FilePath "cmd" `
+  -ArgumentList "/c swa start http://127.0.0.1:$VitePort --api-location http://127.0.0.1:$FuncPort --swa-config-location public" `
   -WorkingDirectory $Root -PassThru
 $children += $swa
 
@@ -150,7 +168,9 @@ $children += $swa
 $swaUp = $false
 for ($i = 0; $i -lt 15; $i++) {
   try {
-    $r = Invoke-WebRequest -Uri "http://localhost:$Port/" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+    $tcp = New-Object System.Net.Sockets.TcpClient
+    $tcp.Connect("127.0.0.1", $Port)
+    $tcp.Close()
     $swaUp = $true; break
   } catch { Start-Sleep -Seconds 1 }
 }
