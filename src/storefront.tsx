@@ -128,7 +128,7 @@ function Home() {
         {postsError && <p role="alert">Could not load posts: {postsError}</p>}
         {!posts && !postsError && <p>Loading posts…</p>}
         {posts?.length === 0 && <p>No posts have been published yet.</p>}
-        <PostGrid posts={recentPosts(posts ?? []).slice(0, 3)} />
+        <PostGrid posts={recentPosts(posts ?? []).slice(0, 3)} heading="h3" />
         <a className="section-link" href="/blog">View the blog <span aria-hidden="true">↗</span></a>
       </section>
     </main>;
@@ -199,11 +199,11 @@ function recentPosts(posts: Post[]) {
   return [...posts].sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 }
 
-function PostGrid({ posts }: { posts: Post[] }) {
+function PostGrid({ posts, heading: Heading }: { posts: Post[]; heading: "h2" | "h3" }) {
   return <div className="grid">{posts.map((post) =>
     <article className="card" key={post.slug}>
       {post.imageId && <ZoomImage src={`/api/media/${encodeURIComponent(post.imageId)}`} alt={post.title} />}
-      <div className="card-body"><time dateTime={post.date}>{post.date}</time><h3><a href={`/blog/${encodeURIComponent(post.slug)}`}>{post.title} <span aria-hidden="true">↗</span></a></h3><p>{post.summary}</p>
+      <div className="card-body"><time dateTime={post.date}>{post.date}</time><Heading><a href={`/blog/${encodeURIComponent(post.slug)}`}>{post.title} <span aria-hidden="true">↗</span></a></Heading><p>{post.summary}</p>
         <a href={`/blog/${encodeURIComponent(post.slug)}`}>Read post</a></div>
     </article>)}</div>;
 }
@@ -217,7 +217,7 @@ function Blog() {
     {error && <p role="alert">Could not load posts: {error}</p>}
     {!posts && !error && <p>Loading posts…</p>}
     {posts?.length === 0 && <p>No posts have been published yet.</p>}
-    <PostGrid posts={recentPosts(posts ?? [])} />
+    <PostGrid posts={recentPosts(posts ?? [])} heading="h2" />
   </main>;
 }
 

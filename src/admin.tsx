@@ -68,13 +68,18 @@ function ThemeEditor() {
 
   useEffect(() => {
     cmsClient.editorTheme()
-      .then((theme) => { setSaved(theme); setPalette(theme.palette); })
+      .then((theme) => {
+        setSaved(theme);
+        setPalette(theme.palette);
+        try { localStorage.setItem("chcc-theme", theme.palette); } catch {}
+      })
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = palette;
+    try { localStorage.setItem("chcc-theme", palette); } catch {}
   }, [palette]);
 
   async function save() {
