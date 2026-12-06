@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import type { CatalogItem, Page, Post } from "../packages/catalog-model/src/index";
 import { cmsClient } from "../packages/cms-client/src/index";
@@ -6,17 +6,56 @@ import { cmsClient } from "../packages/cms-client/src/index";
 export function Storefront() {
   const [pages, setPages] = useState<Page[]>([]);
   const [menuError, setMenuError] = useState("");
+  const [themeError, setThemeError] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     cmsClient.content("pages").then(setPages).catch((err: Error) => setMenuError(err.message));
   }, []);
 
+  useEffect(() => {
+    cmsClient.theme()
+      .then(({ palette }) => { document.documentElement.dataset.theme = palette; })
+      .catch((err: Error) => setThemeError(err.message));
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    }
+    function onPointerDown(event: PointerEvent) {
+      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) setMenuOpen(false);
+    }
+    function onResize() {
+      if (window.matchMedia("(min-width: 701px)").matches) setMenuOpen(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [menuOpen]);
+
   const path = location.pathname;
   const page = /^\/pages\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(path);
   const post = /^\/blog\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(path);
   return <div className="shell">
-    <header className="topbar"><a className="brand" href="/">FIELD <span>&</span> FORM</a>
-      <nav aria-label="Main navigation">
+    <header className="topbar storefront-topbar" ref={headerRef}><a className="brand" href="/">FIELD <span>&</span> FORM</a>
+      <button ref={menuButtonRef} className="menu-toggle" type="button" aria-label={menuOpen ? "Close menu" : "Open menu"}
+        aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => setMenuOpen((open) => !open)}>
+        <span aria-hidden="true">{menuOpen ? "×" : "☰"}</span>
+      </button>
+      <nav id="main-navigation" className={menuOpen ? "menu-open" : ""} aria-label="Main navigation"
+        onClick={(event) => { if (event.target instanceof Element && event.target.closest("a")) setMenuOpen(false); }}>
         <a href="/">Home</a><a href="/#collection">Collection</a><a href="/blog">Blog</a>
         {pages.filter((entry) => entry.showInMenu).sort((a, b) => a.menuOrder - b.menuOrder || a.title.localeCompare(b.title) || a.slug.localeCompare(b.slug))
           .map((entry) => <a href={`/pages/${encodeURIComponent(entry.slug)}`} key={entry.slug}>{entry.title}</a>)}
@@ -24,6 +63,7 @@ export function Storefront() {
       </nav>
     </header>
     {menuError && <p role="alert" className="notice error">Could not load navigation: {menuError}</p>}
+    {themeError && <p role="alert" className="notice error">Could not load the site theme: {themeError}</p>}
     {path === "/" ? <Home /> : page?.[1] ? <PageView slug={page[1]} />
       : path === "/blog" || path === "/blog/" ? <Blog />
       : post?.[1] ? <PostView slug={post[1]} /> : <main className="collection"><h1>Page not found</h1></main>}

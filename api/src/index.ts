@@ -4,7 +4,10 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { CmsError, ContentService, slugSchema } from "../../packages/cms-core/src/index";
 import { BlobDocumentStore } from "../../packages/cms-azure-storage/src/index";
-import { catalogItemSchema, pageSchema, postSchema } from "../../packages/catalog-model/src/index";
+import {
+  catalogItemSchema, pageSchema, postSchema, siteThemeSchema,
+  type SiteTheme,
+} from "../../packages/catalog-model/src/index";
 
 function connectionString(): string {
   const value = process.env.CMS_STORAGE_CONNECTION_STRING;
@@ -24,6 +27,64 @@ function contentService(kind: string) {
 
 function mediaContainer() {
   return BlobServiceClient.fromConnectionString(connectionString()).getContainerClient("cms-media");
+}
+
+function contentContainer() {
+  return BlobServiceClient.fromConnectionString(connectionString()).getContainerClient("cms-content");
+}
+
+const defaultTheme = { palette: "sage" as const };
+
+async function readSiteTheme(): Promise<SiteTheme & { etag: string | null }> {
+  const container = contentContainer();
+  await container.createIfNotExists();
+  try {
+    const response = await container.getBlockBlobClient("settings/theme.json").download();
+    if (!response.readableStreamBody || !response.etag) throw new Error("Theme response was incomplete.");
+    const chunks: Buffer[] = [];
+    for await (const chunk of response.readableStreamBody) chunks.push(Buffer.from(chunk));
+    let value: SiteTheme;
+    try {
+      value = siteThemeSchema.parse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+    } catch (error) {
+      throw new Error("Invalid stored site theme.", { cause: error });
+    }
+    return { ...value, etag: response.etag };
+  } catch (error) {
+    if (error instanceof RestError && error.statusCode === 404) return { ...defaultTheme, etag: null };
+    throw error;
+  }
+}
+
+async function writeSiteTheme(value: unknown, request: HttpRequest) {
+  const theme = siteThemeSchema.parse(value);
+  const ifMatch = request.headers.get("if-match");
+  const ifNoneMatch = request.headers.get("if-none-match");
+  const updating = ifMatch !== null && ifMatch !== "*" && ifNoneMatch === null;
+  const creating = ifMatch === null && ifNoneMatch === "*";
+  if (!updating && !creating) {
+    throw new CmsError(400, "A specific If-Match revision or If-None-Match: * is required.");
+  }
+  const conditions = ifMatch
+    ? { ifMatch }
+    : { ifNoneMatch: "*" };
+  const body = JSON.stringify(theme);
+  const container = contentContainer();
+  const blob = container.getBlockBlobClient("settings/theme.json");
+  try {
+    await container.createIfNotExists();
+    const response = await blob.upload(body, Buffer.byteLength(body), {
+      conditions,
+      blobHTTPHeaders: { blobContentType: "application/json" },
+    });
+    if (!response.etag) throw new Error("Storage did not return a theme revision.");
+    return { ...theme, etag: response.etag };
+  } catch (error) {
+    if (error instanceof RestError && (error.statusCode === 409 || error.statusCode === 412)) {
+      throw new CmsError(409, "The site theme changed. Reload before trying again.");
+    }
+    throw error;
+  }
 }
 
 function isEditor(request: HttpRequest): boolean {
@@ -77,6 +138,22 @@ function route(handler: Handler, admin = false) {
 app.http("catalog", {
   methods: ["GET"], authLevel: "anonymous", route: "catalog",
   handler: route(async () => ({ jsonBody: await service().listPublished() })),
+});
+
+app.http("siteTheme", {
+  methods: ["GET"], authLevel: "anonymous", route: "theme",
+  handler: route(async () => {
+    const { palette } = await readSiteTheme();
+    return { jsonBody: { palette } };
+  }),
+});
+
+app.http("editorTheme", {
+  methods: ["GET", "PUT"], authLevel: "anonymous", route: "editor/theme",
+  handler: route(async (request) => {
+    if (request.method === "GET") return { jsonBody: await readSiteTheme() };
+    return { jsonBody: await writeSiteTheme(await jsonBody(request), request) };
+  }, true),
 });
 
 app.http("adminItems", {

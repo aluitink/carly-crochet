@@ -61,6 +61,8 @@ Create a catalog item, page, or blog post in the editor and save its draft. Publ
 
 Pages have immutable slugs and are available at `/pages/{slug}` once published. Select **Include in menu** and set a menu order to add a page to the flat navigation; lower numbers appear first, with titles and slugs breaking ties. Menu changes take effect when the page is published. The existing home/catalog page and the blog link remain in the navigation. Blog posts are listed at `/blog`, newest post date first, and each published post is available at `/blog/{slug}`.
 
+The **Appearance** tab in the editor lets editors choose a site-wide color palette. Saving applies the palette to the storefront immediately; the default is Sage. The homepage copy and layout are still defined in `src/storefront.tsx` and are not editable from the admin.
+
 The shared image library lets editors upload and select images for catalog items and post covers, or insert images with descriptions into page and post Markdown at the cursor. Use **Refresh library** to see images uploaded in another editor section. Images are stored privately and served through the API. A public image is available only while referenced by published content; editors can preview uploaded images before publication. Uploads accept PNG, JPEG, or WebP signatures up to 10 MB. Unused uploads are not automatically deleted.
 
 Published pages and posts are also available through `/api/content/pages` and `/api/content/posts`, with individual documents at `/api/content/{pages|posts}/{slug}`. Shared images use `/api/media/{id}`; existing catalog API paths remain unchanged.

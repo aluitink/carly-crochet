@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Markdown from "react-markdown";
-import { catalogItemSchema, type CatalogItem } from "../packages/catalog-model/src/index";
+import {
+  catalogItemSchema, type CatalogItem, type ThemePalette,
+} from "../packages/catalog-model/src/index";
 import type { Document, Versioned } from "../packages/cms-core/src/index";
 import { cmsClient } from "../packages/cms-client/src/index";
 import { ContentEditor } from "./content-editor";
@@ -10,22 +12,83 @@ type Saved = Versioned<Document<CatalogItem>>;
 const emptyItem: CatalogItem = { slug: "", title: "", summary: "", description: "", imageId: null };
 
 export function Admin() {
-  const [section, setSection] = useState<"items" | "pages" | "posts">("items");
+  const [section, setSection] = useState<"items" | "pages" | "posts" | "appearance">("items");
   return <div className="shell">
     <header className="topbar"><a className="brand" href="/">FIELD <span>&</span> FORM</a><nav><a href="/">View site</a> <a href="/.auth/logout">Sign out</a></nav></header>
     <main className="admin">
       <p className="eyebrow">Content management</p><h1>Editor</h1>
       <nav className="actions editor-tabs" aria-label="Content type">
-        {(["items", "pages", "posts"] as const).map((name) =>
+        {(["items", "pages", "posts", "appearance"] as const).map((name) =>
           <button type="button" key={name} aria-pressed={section === name} onClick={() => setSection(name)}>
-            {name === "items" ? "Catalog" : name === "pages" ? "Pages" : "Blog posts"}
+            {name === "items" ? "Catalog" : name === "pages" ? "Pages" : name === "posts" ? "Blog posts" : "Appearance"}
           </button>)}
       </nav>
       <div hidden={section !== "items"}><CatalogEditor /></div>
       <div hidden={section !== "pages"}><ContentEditor kind="pages" /></div>
       <div hidden={section !== "posts"}><ContentEditor kind="posts" /></div>
+      <div hidden={section !== "appearance"}><ThemeEditor /></div>
     </main>
   </div>;
+}
+
+const palettes: Array<{ value: ThemePalette; label: string; description: string }> = [
+  { value: "sage", label: "Sage", description: "Soft green and warm neutrals" },
+  { value: "clay", label: "Clay", description: "Warm terracotta and sand" },
+  { value: "coastal", label: "Coastal", description: "Ocean blue and cool neutrals" },
+  { value: "midnight", label: "Midnight", description: "Deep charcoal with bright accents" },
+];
+
+function ThemeEditor() {
+  const [palette, setPalette] = useState<ThemePalette>("sage");
+  const [saved, setSaved] = useState<{ palette: ThemePalette; etag: string | null }>({ palette: "sage", etag: null });
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    cmsClient.editorTheme()
+      .then((theme) => { setSaved(theme); setPalette(theme.palette); })
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = palette;
+  }, [palette]);
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const theme = await cmsClient.saveTheme({ palette }, saved.etag);
+      setSaved(theme);
+      setMessage("Theme saved and applied to the storefront.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the theme.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section className="theme-editor">
+    <h2>Appearance</h2>
+    <p>Choose a color palette for the storefront. Your selection applies across the site when saved.</p>
+    {error && <p role="alert" className="notice error">{error}</p>}
+    {message && <p role="status" className="notice">{message}</p>}
+    <div className="theme-options" role="group" aria-label="Color palette">
+      {palettes.map((option) => <button key={option.value} type="button" className="theme-option"
+        data-palette={option.value} aria-pressed={palette === option.value} disabled={loading || busy}
+        onClick={() => { setPalette(option.value); setMessage(""); }}>
+        <span className="theme-swatches" aria-hidden="true"><i /><i /><i /></span>
+        <span><strong>{option.label}</strong><small>{option.description}</small></span>
+      </button>)}
+    </div>
+    <div className="actions"><button type="button" disabled={loading || busy || palette === saved.palette} onClick={() => void save()}>
+      {busy ? "Saving…" : "Save palette"}
+    </button></div>
+  </section>;
 }
 
 function CatalogEditor() {

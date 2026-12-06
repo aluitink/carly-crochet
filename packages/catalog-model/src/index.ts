@@ -30,3 +30,9 @@ export const postSchema = z.object({
 
 export type Page = z.infer<typeof pageSchema>;
 export type Post = z.infer<typeof postSchema>;
+
+export const themePaletteSchema = z.enum(["sage", "clay", "coastal", "midnight"]);
+export type ThemePalette = z.infer<typeof themePaletteSchema>;
+
+export const siteThemeSchema = z.object({ palette: themePaletteSchema });
+export type SiteTheme = z.infer<typeof siteThemeSchema>;

@@ -98,6 +98,9 @@ describe("catalog with Azure Blob Storage", () => {
       await cmsClient.saveContent("pages", page, '"revision"');
       await cmsClient.publishContent("pages", page.slug, '"revision"', true);
       await cmsClient.deleteContent("pages", page.slug, '"revision"');
+      await cmsClient.editorTheme();
+      await cmsClient.saveTheme({ palette: "clay" }, '"revision"');
+      await cmsClient.saveTheme({ palette: "sage" }, null);
 
       for (const [url, init] of fetchMock.mock.calls) {
         expect(typeof url).toBe("string");
@@ -113,10 +116,39 @@ describe("catalog with Azure Blob Storage", () => {
       }
 
       expect(registered.get("adminImage")?.route).toBe("editor/images/{id}");
+      expect(registered.get("editorTheme")?.route).toBe("editor/theme");
       expect(staticWebAppConfig.routes).toContainEqual({ route: "/api/editor/*", allowedRoles: ["editor"] });
     } finally {
       fetchMock.mockRestore();
     }
+  });
+
+  it("stores site palettes for editors and serves the active palette publicly", async () => {
+    const headers = { "x-ms-client-principal": editor, "x-cms-request": "1" };
+    expect((await invoke("editorTheme", { method: "GET" })).status).toBe(403);
+    expect((await invoke("siteTheme", { method: "GET" })).jsonBody).toEqual({ palette: "sage" });
+
+    const current = await invoke("editorTheme", { method: "GET", headers });
+    expect(current.jsonBody).toEqual({ palette: "sage", etag: null });
+    const created = await invoke("editorTheme", {
+      method: "PUT", headers: { ...headers, "if-none-match": "*" },
+      body: { string: JSON.stringify({ palette: "coastal" }) },
+    });
+    expect(created.status ?? 200).toBe(200);
+    const etag = (created.jsonBody as { etag: string }).etag;
+    expect(etag).toBeTruthy();
+    expect((await invoke("siteTheme", { method: "GET" })).jsonBody).toEqual({ palette: "coastal" });
+
+    const stale = await invoke("editorTheme", {
+      method: "PUT", headers: { ...headers, "if-match": '"stale"' },
+      body: { string: JSON.stringify({ palette: "clay" }) },
+    });
+    expect(stale.status).toBe(409);
+    const invalid = await invoke("editorTheme", {
+      method: "PUT", headers: { ...headers, "if-match": etag },
+      body: { string: JSON.stringify({ palette: "unknown" }) },
+    });
+    expect(invalid.status).toBe(400);
   });
 
   it("keeps drafts private, publishes snapshots, and rejects stale writes", async () => {

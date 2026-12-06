@@ -1,5 +1,5 @@
 import type { Document, Versioned } from "../../cms-core/src/index";
-import type { CatalogItem, Page, Post } from "../../catalog-model/src/index";
+import type { CatalogItem, Page, Post, SiteTheme } from "../../catalog-model/src/index";
 
 type SavedItem = Versioned<Document<CatalogItem>>;
 
@@ -19,6 +19,7 @@ const writeHeaders = { "Content-Type": "application/json", "X-CMS-Request": "1" 
 type ContentTypes = { pages: Page; posts: Post };
 type Kind = keyof ContentTypes;
 type SavedContent<K extends Kind> = Versioned<Document<ContentTypes[K]>>;
+type SavedTheme = SiteTheme & { etag: string | null };
 
 export const cmsClient = {
   catalog: () => request<CatalogItem[]>("/api/catalog"),
@@ -40,6 +41,15 @@ export const cmsClient = {
   content: <K extends Kind>(kind: K) => request<ContentTypes[K][]>(`/api/content/${kind}`),
   contentItem: <K extends Kind>(kind: K, slug: string) =>
     request<ContentTypes[K]>(`/api/content/${kind}/${encodeURIComponent(slug)}`),
+  theme: () => request<SiteTheme>("/api/theme"),
+  editorTheme: () => request<SavedTheme>("/api/editor/theme"),
+  saveTheme: (theme: SiteTheme, etag: string | null) => request<SavedTheme>("/api/editor/theme", {
+    method: "PUT",
+    headers: etag
+      ? { ...writeHeaders, "If-Match": etag }
+      : { ...writeHeaders, "If-None-Match": "*" },
+    body: JSON.stringify(theme),
+  }),
   contentDrafts: <K extends Kind>(kind: K) => request<SavedContent<K>[]>(`/api/editor/content/${kind}`),
   createContent: <K extends Kind>(kind: K, item: ContentTypes[K]) =>
     request<SavedContent<K>>(`/api/editor/content/${kind}`, {
