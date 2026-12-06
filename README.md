@@ -1,0 +1,78 @@
+# Catalog CMS starter
+
+A small headless CMS and sample catalog for Azure Static Web Apps. Editors create drafts, upload images, and publish catalog items; the public storefront only reads published content. The sample contact address and design are placeholders.
+
+## Structure
+
+- `packages/cms-core`: storage-independent draft and publishing operations.
+- `packages/cms-azure-storage`: Blob Storage adapter.
+- `packages/catalog-model`: sample site's catalog schema.
+- `packages/cms-client`: API calls used by this sample site.
+- `api`: managed Azure Functions endpoints.
+- `src`: sample storefront and editor. Customize `src/storefront.tsx`, `src/style.css`, and the contact address in the storefront.
+
+These are source-level modules in one repository, not published packages or a generator yet. The core is generic over the schema, but the sample API, editor, and client currently use the catalog schema. Adding different content types requires code changes. The HTTP API is the integration boundary for other storefronts.
+
+## Prerequisites
+
+- Node.js 22.12 or later within the 22.x release line.
+- Azure Functions Core Tools v4 (`func`).
+- Azure Static Web Apps CLI (`swa`).
+
+Install dependencies and verify:
+
+```powershell
+npm ci
+npm test
+npm run build
+```
+
+Tests start an isolated Azurite instance automatically. For interactive development, run the following in separate PowerShell terminals from the project root:
+
+```powershell
+# 1. Local Blob Storage (data persists in the ignored .azurite folder)
+npx azurite --silent --disableTelemetry --location .azurite
+```
+
+```powershell
+# 2. Build the API and start Azure Functions
+npm run build
+npm install --prefix api-dist --omit=dev
+Copy-Item api\local.settings.example.json api-dist\local.settings.json
+Set-Location api-dist
+func start
+```
+
+```powershell
+# 3. Start the frontend
+npm run dev -- --port 5173 --strictPort
+```
+
+```powershell
+# 4. Combine the frontend, API, and local authentication
+swa start http://127.0.0.1:5173 --api-location http://127.0.0.1:7071 --swa-config-location public
+```
+
+Open `http://localhost:4280`, not the Vite port. Follow the local sign-in flow and include the `editor` role in the emulated identity to use `/admin`. Vite reloads frontend changes; rebuild and restart Functions after changing API or shared code. Local emulated identities are not real authentication and must never be exposed to the internet.
+
+## Publishing
+
+Create an item in the editor and save its draft. Publishing copies that saved draft into the public snapshot; later edits are private until republished. The editor requires the current blob ETag to save or publish, so concurrent changes return a conflict rather than silently overwriting one another. Reload and reconcile your draft after a conflict.
+
+Images are stored privately and served through the API. A public image is available only while referenced by a published item; editors can preview uploaded images. Uploads accept PNG, JPEG, or WebP signatures up to 2 MB. Unused uploads are not automatically deleted.
+
+## Later: deploy to Azure
+
+1. Push the repository to GitHub. The included workflow builds and tests; it does not deploy.
+2. Create an Azure Storage account and a Free-plan Static Web App. Disable public blob access. Storage is billed separately from Static Web Apps; configure a budget and appropriate blob backup/versioning.
+3. Configure `CMS_STORAGE_CONNECTION_STRING` as a **backend application setting** on the Static Web App. Use the private storage account connection string, never a frontend variable or committed file. This starter uses a connection string; it does not yet implement managed identity.
+4. Configure a GitHub Actions deployment using `Azure/static-web-apps-deploy@v1`. Run `npm ci`, `npm test`, `npm run build`, and `npm install --prefix api-dist --omit=dev` first. Set `app_location` to `dist`, `api_location` to `api-dist`, and both `skip_app_build` and `skip_api_build` to `true`; store the deployment token as a GitHub Actions secret.
+5. Invite trusted users through Static Web Apps role management with the `editor` role. Ordinary authenticated users do not have editor access. Verify sign-in, authorization, draft privacy, publishing, and image access in the deployed environment.
+
+Static Web Apps application settings can also be present in preview environments. Do not deploy pull-request previews against the production storage account: use isolated storage/settings or disable preview deployments. Review storage access and cost before accepting real content. A deployment has not been configured or verified in this starter.
+
+## Current limits
+
+This is a foundational slice, not a finished production CMS: there is no delete, media cleanup, search, pagination, audit history, scheduled publishing, or customizable editor field registry. Listing reads each stored item and is intended for small catalogs. Configure backup and recovery before using it for important content. Changes to content schemas may require data migrations.
+
+The API trusts the Static Web Apps authentication gateway to supply `x-ms-client-principal`; do not expose the Functions host directly or trust that header from an untrusted proxy. Admin mutations require a custom request header as CSRF protection; do not enable permissive cross-origin API access. Markdown is rendered without raw HTML.

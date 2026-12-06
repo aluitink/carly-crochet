@@ -1,0 +1,9 @@
+node_modules/
+dist/
+api-dist/
+.azurite/
+api/local.settings.json
+.env
+.env.*
+!.env.example
+*.log

@@ -1,0 +1,19 @@
+{
+  "platform": { "apiRuntime": "node:22" },
+  "routes": [
+    { "route": "/api/admin/*", "allowedRoles": ["editor"] },
+    { "route": "/admin", "rewrite": "/index.html", "allowedRoles": ["editor"] },
+    { "route": "/admin/*", "rewrite": "/index.html", "allowedRoles": ["editor"] }
+  ],
+  "navigationFallback": {
+    "rewrite": "/index.html",
+    "exclude": ["/api/*", "/assets/*"]
+  },
+  "responseOverrides": {
+    "401": { "redirect": "/.auth/login/github", "statusCode": 302 }
+  },
+  "globalHeaders": {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin"
+  }
+}
