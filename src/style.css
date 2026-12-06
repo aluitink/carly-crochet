@@ -96,7 +96,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .section-heading h2,.preview h2{font:40px Georgia,serif;margin:10px 0 30px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:26px}
 .card{background:var(--surface);border:1px solid var(--line)}
-.card img,.image-placeholder{width:100%;height:265px;object-fit:cover}
+.card>.zoom-image>img,.image-placeholder{width:100%;height:265px;object-fit:cover}
 .image-placeholder{display:grid;place-items:center;background:var(--placeholder-bg);color:var(--placeholder-text);letter-spacing:.18em;font-size:12px}
 .card-body{padding:22px}
 .card h3{font:25px Georgia,serif;margin:0}
