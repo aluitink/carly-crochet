@@ -135,12 +135,22 @@ function CatalogItemView({ slug }: { slug: string }) {
   useEffect(() => { cmsClient.catalogItem(slug).then(setItem).catch((err: Error) => setError(err.message)); }, [slug]);
   return <main className="collection">
     {error ? <p role="alert">Could not load catalog item: {error}</p> : !item ? <p>Loading catalog item…</p>
-      : <article className="content-article"><p className="eyebrow">The collection / A closer look</p><h1>{item.title}</h1><p className="article-lede">{item.summary}</p>
-        <div className="catalog-gallery">{catalogImages(item).map((id, index) =>
-          <ZoomImage key={id} className="post-image" src={`/api/media/${encodeURIComponent(id)}`}
-            alt={`${item.title} - image ${index + 1}`} />)}</div>
-        <div className="markdown"><ViewerMarkdown>{item.description}</ViewerMarkdown></div>
-        <a href={`mailto:hello@example.com?subject=${encodeURIComponent(`Inquiry: ${item.title}`)}`}>Ask about this item →</a>
+      : <article className="content-article item-article">
+        <a className="item-back" href="/#collection">← Back to the collection</a>
+        <header className="item-heading"><p className="eyebrow">The collection / A closer look</p><h1>{item.title}</h1><p className="article-lede">{item.summary}</p></header>
+        {catalogImages(item).length > 0 && <section className="item-gallery-section" aria-label="Item photos">
+          <div className="item-section-heading"><span>A closer look</span><span>Select an image to enlarge ↗</span></div>
+          <div className="catalog-gallery">{catalogImages(item).map((id, index) =>
+            <figure className="catalog-photo" key={id}>
+              <ZoomImage src={`/api/media/${encodeURIComponent(id)}`} alt={`${item.title} - image ${index + 1}`} />
+              <figcaption><span>CHCC / DETAIL {String(index + 1).padStart(2, "0")}</span><span aria-hidden="true">↗</span></figcaption>
+            </figure>)}</div>
+        </section>}
+        <div className="item-details">
+          <p className="eyebrow">About this piece</p>
+          <div className="markdown"><ViewerMarkdown>{item.description}</ViewerMarkdown></div>
+          <a className="item-inquiry" href={`mailto:hello@example.com?subject=${encodeURIComponent(`Inquiry: ${item.title}`)}`}>Ask about this item <span aria-hidden="true">↗</span></a>
+        </div>
       </article>}
   </main>;
 }

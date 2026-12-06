@@ -22,7 +22,7 @@ export function ImageViewerProvider({ children }: { children: ReactNode }) {
           dialog.current?.close();
         }
       }}>
-      <button type="button" onClick={() => dialog.current?.close()}>Close image</button>
+      <button type="button" aria-label="Close image" onClick={() => dialog.current?.close()}>×</button>
       {image && <img src={image.src} alt={image.alt} />}
     </dialog>
   </ImageViewerContext.Provider>;
