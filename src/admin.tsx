@@ -7,6 +7,7 @@ import type { Document, Versioned } from "../packages/cms-core/src/index";
 import { cmsClient } from "../packages/cms-client/src/index";
 import { ContentEditor } from "./content-editor";
 import { MediaPicker } from "./media-picker";
+import { slugFromTitle } from "./editor-slug";
 
 type Saved = Versioned<Document<CatalogItem>>;
 const emptyItem: CatalogItem = { slug: "", title: "", summary: "", description: "", imageId: null, imageIds: [] };
@@ -114,6 +115,7 @@ function CatalogEditor() {
   const [items, setItems] = useState<Saved[]>([]);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [item, setItem] = useState<CatalogItem>(emptyItem);
+  const [slugEdited, setSlugEdited] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -132,6 +134,7 @@ function CatalogEditor() {
     if (changed && !window.confirm("Discard unsaved changes?")) return;
     setSaved(entry);
     setItem(entry ? { ...entry.value.draft } : { ...emptyItem });
+    setSlugEdited(false);
     setError("");
     setMessage("");
     setListOpen(false);
@@ -143,6 +146,8 @@ function CatalogEditor() {
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const publishAfterSave = submitter instanceof HTMLButtonElement && submitter.value === "publish";
     setError(""); setMessage("");
     const parsed = catalogItemSchema.safeParse(item);
     if (!parsed.success) {
@@ -150,13 +155,26 @@ function CatalogEditor() {
       return;
     }
     setBusy(true);
+    let draftSaved = false;
+    let published = false;
     try {
-      const result = saved ? await cmsClient.save(parsed.data, saved.etag) : await cmsClient.create(parsed.data);
+      let result = saved && !dirty && publishAfterSave ? saved
+        : saved ? await cmsClient.save(parsed.data, saved.etag) : await cmsClient.create(parsed.data);
       setSaved(result);
       setItem(result.value.draft);
+      draftSaved = true;
+      if (publishAfterSave) {
+        result = await cmsClient.publish(result.value.draft.slug, result.etag, true);
+        setSaved(result);
+        published = true;
+      }
       await load();
-      setMessage("Draft saved.");
-    } catch (err) { setError(err instanceof Error ? err.message : "Could not save draft."); }
+      setMessage(publishAfterSave ? "Published." : "Draft saved.");
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : "Request failed.";
+      setError(published ? `Published, but the list could not be refreshed: ${detail}`
+        : draftSaved && publishAfterSave ? `Draft saved, but publishing failed: ${detail}` : detail);
+    }
     finally { setBusy(false); }
   }
 
@@ -179,6 +197,7 @@ function CatalogEditor() {
       await cmsClient.deleteItem(saved.value.draft.slug, saved.etag);
       setSaved(null);
       setItem({ ...emptyItem });
+      setSlugEdited(false);
       await load();
       setMessage("Item deleted.");
     } catch (err) { setError(err instanceof Error ? err.message : "Could not delete item."); }
@@ -199,12 +218,13 @@ function CatalogEditor() {
             </button></li>)}</ul>
         </aside>
         <div>
-          {error && <p role="alert" className="notice error">{error}</p>}
-          {message && <p role="status" className="notice">{message}</p>}
           <form onSubmit={save} className="editor">
+            <label>Title<input value={item.title} onChange={(e) => {
+              const title = e.target.value;
+              setItem((current) => ({ ...current, title, ...(!saved && !slugEdited ? { slug: slugFromTitle(title) } : {}) }));
+            }} disabled={busy} required /></label>
             <label>Slug <small>Lowercase letters, numbers, and hyphens; cannot be changed later.</small>
-              <input value={item.slug} onChange={(e) => update({ slug: e.target.value })} disabled={!!saved || busy} required /></label>
-            <label>Title<input value={item.title} onChange={(e) => update({ title: e.target.value })} disabled={busy} required /></label>
+              <input value={item.slug} onChange={(e) => { setSlugEdited(true); update({ slug: e.target.value }); }} disabled={!!saved || busy} required /></label>
             <label>Summary<textarea rows={2} value={item.summary} onChange={(e) => update({ summary: e.target.value })} disabled={busy} /></label>
             <label>Description <small>Markdown is supported.</small>
               <textarea rows={9} value={item.description} onChange={(e) => update({ description: e.target.value })} disabled={busy} /></label>
@@ -225,8 +245,10 @@ function CatalogEditor() {
                 }}>Remove image</button>
               </div>)}</div>
             </div>
+            {error && <p role="alert" className="notice error">{error}</p>}
+            {message && <p role="status" className="notice">{message}</p>}
             <div className="actions"><button type="submit" disabled={busy}>Save draft</button>
-              <button type="button" disabled={busy || !saved || dirty} onClick={() => void publish(true)}>Publish saved draft</button>
+              <button type="submit" value="publish" disabled={busy}>Publish</button>
               <button type="button" disabled={busy || !saved?.value.published || dirty} onClick={() => void publish(false)}>Unpublish</button>
               <button type="button" disabled={busy || !saved} onClick={() => void remove()}>Delete</button></div>
           </form>

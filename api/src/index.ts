@@ -137,7 +137,7 @@ function route(handler: Handler, admin = false) {
 
 app.http("catalog", {
   methods: ["GET"], authLevel: "anonymous", route: "catalog",
-  handler: route(async () => ({ jsonBody: await service().listPublished() })),
+  handler: route(async () => ({ jsonBody: await service().listPublishedNewestFirst() })),
 });
 
 app.http("catalogItem", {

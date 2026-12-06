@@ -172,6 +172,31 @@ describe("catalog with Azure Blob Storage", () => {
     expect(await service.getPublished("vase")).toBeNull();
   });
 
+  it("orders published items by publication date and preserves dates across edits", async () => {
+    const store = new BlobDocumentStore(connection, catalogItemSchema, "ordering");
+    const service = new ContentService(catalogItemSchema, store);
+    const older = { ...item, slug: "older" };
+    const newer = { ...item, slug: "newer" };
+    const legacy = { ...item, slug: "legacy" };
+    await store.create(older.slug, { draft: older, published: older, publishedAt: "2020-01-01T00:00:00.000Z" });
+    const current = await store.create(newer.slug, { draft: newer, published: newer, publishedAt: "2021-01-01T00:00:00.000Z" });
+    await store.create(legacy.slug, { draft: legacy, published: legacy });
+    await service.create({ ...item, slug: "draft" });
+    expect((await service.listPublishedNewestFirst()).map((entry) => entry.slug)).toEqual(["newer", "older", "legacy"]);
+
+    const saved = await service.save(newer.slug, { ...newer, title: "Updated" }, current.etag);
+    const republished = await service.setPublished(newer.slug, true, saved.etag);
+    expect(republished.value.publishedAt).toBe("2021-01-01T00:00:00.000Z");
+    const unpublished = await service.setPublished(newer.slug, false, republished.etag);
+    expect((await service.listPublishedNewestFirst()).map((entry) => entry.slug)).toEqual(["older", "legacy"]);
+    const publishedAgain = await service.setPublished(newer.slug, true, unpublished.etag);
+    expect(publishedAgain.value.publishedAt! > "2021-01-01T00:00:00.000Z").toBe(true);
+
+    const legacyRevision = await store.get(legacy.slug);
+    const updatedLegacy = await service.setPublished(legacy.slug, true, legacyRevision!.etag);
+    expect(updatedLegacy.value.publishedAt).toBeTruthy();
+  });
+
   it("enforces editor access and request verification", async () => {
     expect((await invoke("adminItems", { method: "GET" })).status).toBe(403);
     expect((await invoke("adminItems", { method: "GET", headers: { "x-ms-client-principal": "invalid" } })).status).toBe(403);

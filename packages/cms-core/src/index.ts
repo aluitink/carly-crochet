@@ -3,7 +3,7 @@ import { z } from "zod";
 export const slugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80);
 
 export type Versioned<T> = { value: T; etag: string };
-export type Document<T> = { draft: T; published: T | null };
+export type Document<T> = { draft: T; published: T | null; publishedAt?: string | undefined };
 
 export interface DocumentStore<T> {
   get(slug: string): Promise<Versioned<Document<T>> | null>;
@@ -30,6 +30,14 @@ export class ContentService<T extends { slug: string }> {
     return (await this.store.list())
       .flatMap(({ value }) => value.published ? [value.published] : [])
       .sort((a, b) => a.slug.localeCompare(b.slug));
+  }
+
+  async listPublishedNewestFirst(): Promise<T[]> {
+    return (await this.store.list())
+      .filter(({ value }) => value.published !== null)
+      .sort((a, b) => (b.value.publishedAt ?? "").localeCompare(a.value.publishedAt ?? "")
+        || a.value.draft.slug.localeCompare(b.value.draft.slug))
+      .flatMap(({ value }) => value.published ? [value.published] : []);
   }
 
   async getPublished(slug: string): Promise<T | null> {
@@ -61,6 +69,7 @@ export class ContentService<T extends { slug: string }> {
     return this.store.replace(slug, {
       ...current.value,
       published: published ? current.value.draft : null,
+      ...(published && (!current.value.published || !current.value.publishedAt) ? { publishedAt: new Date().toISOString() } : {}),
     }, etag);
   }
 

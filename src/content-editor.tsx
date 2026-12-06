@@ -3,6 +3,7 @@ import { pageSchema, postSchema, type Page, type Post } from "../packages/catalo
 import type { Document, Versioned } from "../packages/cms-core/src/index";
 import { cmsClient } from "../packages/cms-client/src/index";
 import { DraftMarkdown, MediaPicker } from "./media-picker";
+import { slugFromTitle } from "./editor-slug";
 
 type Content = Page | Post;
 type Saved = Versioned<Document<Page>> | Versioned<Document<Post>>;
@@ -18,6 +19,7 @@ export function ContentEditor({ kind }: { kind: Kind }) {
   const [entries, setEntries] = useState<Saved[]>([]);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [item, setItem] = useState<Content>(() => empty(kind));
+  const [slugEdited, setSlugEdited] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,6 +39,7 @@ export function ContentEditor({ kind }: { kind: Kind }) {
     if (changed && !window.confirm("Discard unsaved changes?")) return;
     setSaved(entry);
     setItem(entry ? { ...entry.value.draft } : empty(kind));
+    setSlugEdited(false);
     setMessage("");
     setError("");
     setListOpen(false);
@@ -45,6 +48,8 @@ export function ContentEditor({ kind }: { kind: Kind }) {
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const publishAfterSave = submitter instanceof HTMLButtonElement && submitter.value === "publish";
     setMessage(""); setError("");
     const parsed = kind === "pages" ? pageSchema.safeParse(item) : postSchema.safeParse(item);
     if (!parsed.success) {
@@ -52,16 +57,28 @@ export function ContentEditor({ kind }: { kind: Kind }) {
       return;
     }
     setBusy(true);
+    let draftSaved = false;
+    let published = false;
     try {
-      const result = "showInMenu" in parsed.data
+      let result = saved && !dirty && publishAfterSave ? saved : "showInMenu" in parsed.data
         ? saved ? await cmsClient.saveContent("pages", parsed.data, saved.etag) : await cmsClient.createContent("pages", parsed.data)
         : saved ? await cmsClient.saveContent("posts", parsed.data, saved.etag) : await cmsClient.createContent("posts", parsed.data);
       setSaved(result);
+      published = true;
       setItem(result.value.draft);
+      draftSaved = true;
+      if (publishAfterSave) {
+        result = kind === "pages"
+          ? await cmsClient.publishContent("pages", result.value.draft.slug, result.etag, true)
+          : await cmsClient.publishContent("posts", result.value.draft.slug, result.etag, true);
+        setSaved(result);
+      }
       await load();
-      setMessage("Draft saved.");
+      setMessage(publishAfterSave ? "Published." : "Draft saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save draft.");
+      const detail = err instanceof Error ? err.message : "Request failed.";
+      setError(published ? `Published, but the list could not be refreshed: ${detail}`
+        : draftSaved && publishAfterSave ? `Draft saved, but publishing failed: ${detail}` : detail);
     } finally { setBusy(false); }
   }
 
@@ -87,6 +104,7 @@ export function ContentEditor({ kind }: { kind: Kind }) {
       await cmsClient.deleteContent(kind, saved.value.draft.slug, saved.etag);
       setSaved(null);
       setItem(empty(kind));
+      setSlugEdited(false);
       await load();
       setMessage("Content deleted.");
     } catch (err) {
@@ -122,12 +140,13 @@ export function ContentEditor({ kind }: { kind: Kind }) {
         </li>)}</ul>
       </aside>
       <div>
-        {error && <p role="alert" className="notice error">{error}</p>}
-        {message && <p role="status" className="notice">{message}</p>}
         <form className="editor" onSubmit={save}>
+          <label>Title<input value={item.title} onChange={(e) => {
+            const title = e.target.value;
+            setItem((current) => ({ ...current, title, ...(!saved && !slugEdited ? { slug: slugFromTitle(title) } : {}) }));
+          }} disabled={busy} required /></label>
           <label>Slug <small>Lowercase letters, numbers, and hyphens; cannot be changed later.</small>
-            <input value={item.slug} onChange={(e) => setItem((current) => ({ ...current, slug: e.target.value }))} disabled={!!saved || busy} required /></label>
-          <label>Title<input value={item.title} onChange={(e) => setItem((current) => ({ ...current, title: e.target.value }))} disabled={busy} required /></label>
+            <input value={item.slug} onChange={(e) => { setSlugEdited(true); setItem((current) => ({ ...current, slug: e.target.value })); }} disabled={!!saved || busy} required /></label>
           {"showInMenu" in item && <>
             <label className="check-label"><input type="checkbox" checked={item.showInMenu} disabled={busy}
               onChange={(e) => setItem({ ...item, showInMenu: e.target.checked })} /> Include in menu</label>
@@ -147,9 +166,11 @@ export function ContentEditor({ kind }: { kind: Kind }) {
             {...("imageId" in item ? {
               onSelect: (id: string) => setItem((current) => "imageId" in current ? { ...current, imageId: id } : current),
             } : {})} />
+          {error && <p role="alert" className="notice error">{error}</p>}
+          {message && <p role="status" className="notice">{message}</p>}
           <div className="actions">
             <button type="submit" disabled={busy}>Save draft</button>
-            <button type="button" disabled={busy || !saved || dirty} onClick={() => void publish(true)}>Publish saved draft</button>
+            <button type="submit" value="publish" disabled={busy}>Publish</button>
             <button type="button" disabled={busy || !saved?.value.published || dirty} onClick={() => void publish(false)}>Unpublish</button>
             <button type="button" disabled={busy || !saved} onClick={() => void remove()}>Delete</button>
           </div>

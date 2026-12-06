@@ -12,7 +12,7 @@ export class BlobDocumentStore<T> implements DocumentStore<T> {
 
   constructor(connectionString: string, schema: z.ZodType<T>, private readonly prefix = "items") {
     this.container = BlobServiceClient.fromConnectionString(connectionString).getContainerClient("cms-content");
-    this.documentSchema = z.object({ draft: schema, published: schema.nullable() });
+    this.documentSchema = z.object({ draft: schema, published: schema.nullable(), publishedAt: z.iso.datetime().optional() });
   }
 
   private blob(slug: string) {

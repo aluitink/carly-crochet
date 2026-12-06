@@ -115,6 +115,7 @@ footer span{float:right;letter-spacing:0;color:var(--footer-muted)}
 .item-link{background:none;color:var(--text);padding:12px 0;text-align:left;width:100%;border-bottom:1px solid var(--line)}
 .item-link small{display:block;color:var(--muted)}
 .editor{display:grid;gap:18px;max-width:700px}
+.editor .notice{margin:0}
 .editor label{display:grid;gap:7px;font-size:14px;font-weight:700}
 .editor small{font-weight:400;color:var(--muted)}
 .editor input,.editor textarea{width:100%;padding:11px;border:1px solid var(--line);background:var(--surface);color:var(--text)}
@@ -248,6 +249,10 @@ footer span{float:right;letter-spacing:0;color:var(--footer-muted)}
 .shell .section-heading h2,.shell .section-heading h1{margin:12px 0 0;font:400 clamp(44px,5vw,68px)/1 Georgia,serif;letter-spacing:-.04em}
 .heading-period{color:var(--accent)}
 .collection-count{margin:0 0 5px}
+.section-link{display:inline-flex;align-items:center;gap:40px;min-height:44px;margin-top:30px;padding:12px 0;border-bottom:1px solid var(--accent);font-size:11px;font-weight:700;letter-spacing:.08em;text-decoration:none;text-transform:uppercase}
+.section-link span{color:var(--accent);font-size:18px}
+.section-link:hover{text-decoration:underline;text-underline-offset:4px}
+.shell .home-journal{padding-top:0}
 .shell .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 24px}
 .shell .card{min-width:0;background:transparent;border:0}
 .shell .card>.zoom-image,.shell .image-placeholder{display:block;width:100%;overflow:hidden;background:var(--placeholder-bg)}

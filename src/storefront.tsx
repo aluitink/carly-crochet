@@ -61,7 +61,7 @@ export function Storefront() {
       </button>
       <nav id="main-navigation" className={menuOpen ? "menu-open" : ""} aria-label="Main navigation"
         onClick={(event) => { if (event.target instanceof Element && event.target.closest("a")) setMenuOpen(false); }}>
-        <a href="/">Home</a><a href="/#collection">Collection</a><a href="/blog">Blog</a>
+        <a href="/">Home</a><a href="/collection">Collection</a><a href="/blog">Blog</a>
         {pages.filter((entry) => entry.showInMenu).sort((a, b) => a.menuOrder - b.menuOrder || a.title.localeCompare(b.title) || a.slug.localeCompare(b.slug))
           .map((entry) => <a href={`/pages/${encodeURIComponent(entry.slug)}`} key={entry.slug}>{entry.title}</a>)}
       </nav>
@@ -69,6 +69,7 @@ export function Storefront() {
     {menuError && <p role="alert" className="notice error">Could not load navigation: {menuError}</p>}
     {themeError && <p role="alert" className="notice error">Could not load the site theme: {themeError}</p>}
     {path === "/" ? <Home /> : page?.[1] ? <PageView slug={page[1]} />
+      : path === "/collection" || path === "/collection/" ? <Collection />
       : path === "/blog" || path === "/blog/" ? <Blog />
       : post?.[1] ? <PostView slug={post[1]} /> : item?.[1] ? <CatalogItemView slug={item[1]} />
       : <main className="collection"><h1>Page not found</h1></main>}
@@ -82,9 +83,12 @@ export function Storefront() {
 function Home() {
   const [items, setItems] = useState<CatalogItem[] | null>(null);
   const [error, setError] = useState("");
+  const [posts, setPosts] = useState<Post[] | null>(null);
+  const [postsError, setPostsError] = useState("");
 
   useEffect(() => {
     cmsClient.catalog().then(setItems).catch((err: Error) => setError(err.message));
+    cmsClient.content("posts").then(setPosts).catch((err: Error) => setPostsError(err.message));
   }, []);
 
   const featured = items?.find((item) => item.imageId);
@@ -110,23 +114,49 @@ function Home() {
       </section>
       <section id="collection" className="collection">
         <div className="collection-intro"><span>01 / THE COLLECTION</span><p>Crochet pieces to discover,<br />one stitch at a time.</p><span aria-hidden="true">↓</span></div>
-        <div className="section-heading"><div><p className="eyebrow">Made to be discovered</p><h2>The collection<span className="heading-period">.</span></h2></div>
+        <div className="section-heading"><div><p className="eyebrow">Made to be discovered</p><h2>New in the collection<span className="heading-period">.</span></h2></div>
           {items && <p className="collection-count">{String(items.length).padStart(2, "0")} {items.length === 1 ? "piece" : "pieces"} to explore</p>}</div>
         {error && <p role="alert">Could not load the catalog: {error}</p>}
         {!items && !error && <p>Loading catalog…</p>}
         {items?.length === 0 && <p>No items have been published yet.</p>}
-        <div className="grid">
-          {items?.map((item, index) => <article className="card" key={item.slug}>
-            {item.imageId
-              ? <ZoomImage src={`/api/catalog/${encodeURIComponent(item.slug)}/image`} alt={item.title} />
-              : <div className="image-placeholder">CHCC</div>}
-            <div className="card-body"><div className="card-meta"><span>CHCC / COLLECTION</span><span>NO. {String(index + 1).padStart(2, "0")}</span></div>
-              <h3><a href={`/collection/${encodeURIComponent(item.slug)}`}>{item.title} <span aria-hidden="true">↗</span></a></h3><p>{item.summary}</p>
-            </div>
-          </article>)}
-        </div>
+        <CatalogGrid items={items?.slice(0, 3) ?? []} />
+        <a className="section-link" href="/collection">View the entire collection <span aria-hidden="true">↗</span></a>
+      </section>
+      <section className="collection home-journal" aria-labelledby="journal-heading">
+        <div className="collection-intro"><span>02 / THE JOURNAL</span><p>Notes from behind<br />the stitches.</p><span aria-hidden="true">↓</span></div>
+        <div className="section-heading"><div><p className="eyebrow">Notes &amp; stories</p><h2 id="journal-heading">From the journal<span className="heading-period">.</span></h2></div></div>
+        {postsError && <p role="alert">Could not load posts: {postsError}</p>}
+        {!posts && !postsError && <p>Loading posts…</p>}
+        {posts?.length === 0 && <p>No posts have been published yet.</p>}
+        <PostGrid posts={recentPosts(posts ?? []).slice(0, 3)} />
+        <a className="section-link" href="/blog">View the blog <span aria-hidden="true">↗</span></a>
       </section>
     </main>;
+}
+
+function CatalogGrid({ items }: { items: CatalogItem[] }) {
+  return <div className="grid">{items.map((item, index) => <article className="card" key={item.slug}>
+    {item.imageId
+      ? <ZoomImage src={`/api/catalog/${encodeURIComponent(item.slug)}/image`} alt={item.title} />
+      : <div className="image-placeholder">CHCC</div>}
+    <div className="card-body"><div className="card-meta"><span>CHCC / COLLECTION</span><span>NO. {String(index + 1).padStart(2, "0")}</span></div>
+      <h3><a href={`/collection/${encodeURIComponent(item.slug)}`}>{item.title} <span aria-hidden="true">↗</span></a></h3><p>{item.summary}</p>
+    </div>
+  </article>)}</div>;
+}
+
+function Collection() {
+  const [items, setItems] = useState<CatalogItem[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => { cmsClient.catalog().then(setItems).catch((err: Error) => setError(err.message)); }, []);
+  return <main className="collection">
+    <div className="section-heading page-heading"><div><p className="eyebrow">Made to be discovered</p><h1>The collection<span className="heading-period">.</span></h1></div>
+      {items && <p className="collection-count">{String(items.length).padStart(2, "0")} {items.length === 1 ? "piece" : "pieces"} to explore</p>}</div>
+    {error && <p role="alert">Could not load the catalog: {error}</p>}
+    {!items && !error && <p>Loading catalog…</p>}
+    {items?.length === 0 && <p>No items have been published yet.</p>}
+    <CatalogGrid items={items ?? []} />
+  </main>;
 }
 
 function CatalogItemView({ slug }: { slug: string }) {
@@ -136,7 +166,7 @@ function CatalogItemView({ slug }: { slug: string }) {
   return <main className="collection">
     {error ? <p role="alert">Could not load catalog item: {error}</p> : !item ? <p>Loading catalog item…</p>
       : <article className="content-article item-article">
-        <a className="item-back" href="/#collection">← Back to the collection</a>
+        <a className="item-back" href="/collection">← Back to the collection</a>
         <header className="item-heading"><p className="eyebrow">The collection / A closer look</p><h1>{item.title}</h1><p className="article-lede">{item.summary}</p></header>
         {catalogImages(item).length > 0 && <section className="item-gallery-section" aria-label="Item photos">
           <div className="item-section-heading"><span>A closer look</span><span>Select an image to enlarge ↗</span></div>
@@ -165,6 +195,19 @@ function PageView({ slug }: { slug: string }) {
   </main>;
 }
 
+function recentPosts(posts: Post[]) {
+  return [...posts].sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
+}
+
+function PostGrid({ posts }: { posts: Post[] }) {
+  return <div className="grid">{posts.map((post) =>
+    <article className="card" key={post.slug}>
+      {post.imageId && <ZoomImage src={`/api/media/${encodeURIComponent(post.imageId)}`} alt={post.title} />}
+      <div className="card-body"><time dateTime={post.date}>{post.date}</time><h3><a href={`/blog/${encodeURIComponent(post.slug)}`}>{post.title} <span aria-hidden="true">↗</span></a></h3><p>{post.summary}</p>
+        <a href={`/blog/${encodeURIComponent(post.slug)}`}>Read post</a></div>
+    </article>)}</div>;
+}
+
 function Blog() {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [error, setError] = useState("");
@@ -174,12 +217,7 @@ function Blog() {
     {error && <p role="alert">Could not load posts: {error}</p>}
     {!posts && !error && <p>Loading posts…</p>}
     {posts?.length === 0 && <p>No posts have been published yet.</p>}
-    <div className="grid">{posts?.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug)).map((post) =>
-      <article className="card" key={post.slug}>
-        {post.imageId && <ZoomImage src={`/api/media/${encodeURIComponent(post.imageId)}`} alt={post.title} />}
-        <div className="card-body"><time dateTime={post.date}>{post.date}</time><h2>{post.title}</h2><p>{post.summary}</p>
-          <a href={`/blog/${encodeURIComponent(post.slug)}`}>Read post</a></div>
-      </article>)}</div>
+    <PostGrid posts={recentPosts(posts ?? [])} />
   </main>;
 }
 
