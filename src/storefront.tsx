@@ -104,7 +104,7 @@ function Home() {
           </div>
           <div className="hero-caption">
             {featured
-              ? <a href={`/collection/${encodeURIComponent(featured.slug)}`}><span>A closer look</span><span>{featured.title}</span></a>
+              ? <a href={`/collection/${encodeURIComponent(featured.slug)}`}><span>A closer look <span aria-hidden="true">↗</span></span><span>{featured.title}</span></a>
               : <><span>The collection / No. 01</span><span>Made one stitch at a time.</span></>}
           </div>
           <span className="hero-stamp" aria-hidden="true">MADE<br />BY HAND <span>✳</span></span>
@@ -124,7 +124,6 @@ function Home() {
               : <div className="image-placeholder">CHCC</div>}
             <div className="card-body"><div className="card-meta"><span>CHCC / COLLECTION</span><span>NO. {String(index + 1).padStart(2, "0")}</span></div>
               <h3><a href={`/collection/${encodeURIComponent(item.slug)}`}>{item.title} <span aria-hidden="true">↗</span></a></h3><p>{item.summary}</p>
-              <div className="card-links"><a href={`mailto:hello@example.com?subject=${encodeURIComponent(`Inquiry: ${item.title}`)}`}>Ask about this item <span aria-hidden="true">→</span></a></div>
             </div>
           </article>)}
         </div>
