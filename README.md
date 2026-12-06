@@ -59,6 +59,8 @@ Open `http://localhost:4280`, not the Vite port. Follow the local sign-in flow a
 
 Create a catalog item, page, or blog post in the editor and save its draft. Publishing copies that saved draft into the public snapshot; later edits are private until republished. Unpublishing removes the public snapshot but retains the draft. Deleting permanently removes both draft and public snapshot after confirmation; uploaded images are retained. The editor requires the current blob ETag to save, publish, unpublish, or delete, so concurrent changes return a conflict rather than silently overwriting one another. Reload and reconcile your draft after a conflict.
 
+On mobile, use **Show saved items**, **Show saved pages**, or **Show saved posts** to open the corresponding list.
+
 Pages have immutable slugs and are available at `/pages/{slug}` once published. Select **Include in menu** and set a menu order to add a page to the flat navigation; lower numbers appear first, with titles and slugs breaking ties. Menu changes take effect when the page is published. The existing home/catalog page and the blog link remain in the navigation. Published catalog items have individual pages at `/collection/{slug}`. Blog posts are listed at `/blog`, newest post date first, and each published post is available at `/blog/{slug}`.
 
 The **Appearance** tab in the editor lets editors choose a site-wide color palette. Saving applies the palette to the storefront immediately; the default is Sage. The homepage copy and layout are still defined in `src/storefront.tsx` and are not editable from the admin.

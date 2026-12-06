@@ -21,6 +21,8 @@ export function ContentEditor({ kind }: { kind: Kind }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  const listButtonRef = useRef<HTMLButtonElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   async function load() {
@@ -37,6 +39,8 @@ export function ContentEditor({ kind }: { kind: Kind }) {
     setItem(entry ? { ...entry.value.draft } : empty(kind));
     setMessage("");
     setError("");
+    setListOpen(false);
+    if (entry && window.matchMedia("(max-width: 700px)").matches) listButtonRef.current?.focus();
   }
 
   async function save(event: FormEvent) {
@@ -107,7 +111,11 @@ export function ContentEditor({ kind }: { kind: Kind }) {
     <h2>{kind === "pages" ? "Pages" : "Blog posts"}</h2>
     <div className="admin-layout">
       <aside><button type="button" onClick={() => select(null)} disabled={busy}>+ New {kind === "pages" ? "page" : "post"}</button>
-        <ul className="item-list">{entries.map((entry) => <li key={entry.value.draft.slug}>
+        {entries.length > 0 && <button ref={listButtonRef} type="button" className="item-list-toggle" aria-expanded={listOpen}
+          aria-controls={`${kind}-item-list`} onClick={() => setListOpen((open) => !open)}>
+          {listOpen ? `Hide saved ${kind === "pages" ? "pages" : "posts"}` : `Show saved ${kind === "pages" ? "pages" : "posts"} (${entries.length})`}
+        </button>}
+        <ul id={`${kind}-item-list`} className={`item-list${listOpen ? "" : " item-list-collapsed"}`}>{entries.map((entry) => <li key={entry.value.draft.slug}>
           <button type="button" className="item-link" onClick={() => select(entry)} disabled={busy}>
             {entry.value.draft.title} <small>{entry.value.published ? "Published" : "Draft"}</small>
           </button>

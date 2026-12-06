@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Markdown from "react-markdown";
 import {
   catalogItemSchema, type CatalogItem, type ThemePalette,
@@ -98,6 +98,8 @@ function CatalogEditor() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  const listButtonRef = useRef<HTMLButtonElement>(null);
 
   async function load() {
     setItems(await cmsClient.drafts());
@@ -113,6 +115,8 @@ function CatalogEditor() {
     setItem(entry ? { ...entry.value.draft } : { ...emptyItem });
     setError("");
     setMessage("");
+    setListOpen(false);
+    if (entry && window.matchMedia("(max-width: 700px)").matches) listButtonRef.current?.focus();
   }
 
   function update(patch: Partial<CatalogItem>) { setItem((current) => ({ ...current, ...patch })); }
@@ -166,7 +170,11 @@ function CatalogEditor() {
       <h2>Catalog editor</h2>
       <div className="admin-layout">
         <aside><button type="button" onClick={() => select(null)} disabled={busy}>+ New item</button>
-          <ul className="item-list">{items.map((entry) => <li key={entry.value.draft.slug}>
+          {items.length > 0 && <button ref={listButtonRef} type="button" className="item-list-toggle" aria-expanded={listOpen}
+            aria-controls="catalog-item-list" onClick={() => setListOpen((open) => !open)}>
+            {listOpen ? "Hide saved items" : `Show saved items (${items.length})`}
+          </button>}
+          <ul id="catalog-item-list" className={`item-list${listOpen ? "" : " item-list-collapsed"}`}>{items.map((entry) => <li key={entry.value.draft.slug}>
             <button type="button" className="item-link" onClick={() => select(entry)} disabled={busy}>
               {entry.value.draft.title} <small>{entry.value.published ? "Published" : "Draft"}</small>
             </button></li>)}</ul>
