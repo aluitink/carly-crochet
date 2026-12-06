@@ -99,7 +99,6 @@ function Home() {
           <p className="eyebrow"><span aria-hidden="true">✳</span> Carly's Hand Crafted Crochet</p>
           <h1>Made by hand,<br /><em>made to be loved.</em></h1>
           <p>Explore Carly's crochet collection and get in touch to ask about a piece.</p>
-          <a className="button hero-button" href="#collection">Explore the collection <span aria-hidden="true">↗</span></a>
         </div>
         <div className="hero-visual">
           {featured
@@ -111,6 +110,7 @@ function Home() {
               <div className="hero-caption"><span>The collection / No. 01</span><span>Made one stitch at a time.</span></div></>}
           <span className="hero-stamp" aria-hidden="true">MADE<br />BY HAND <span>✳</span></span>
         </div>
+        <a className="button hero-button" href="#collection">Explore the collection <span aria-hidden="true">↗</span></a>
       </section>
       <section id="collection" className="collection">
         <div className="collection-intro"><span>01 / THE COLLECTION</span><p>Crochet pieces to discover,<br />one stitch at a time.</p><span aria-hidden="true">↓</span></div>
