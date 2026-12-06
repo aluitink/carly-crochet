@@ -12,7 +12,23 @@ type Saved = Versioned<Document<CatalogItem>>;
 const emptyItem: CatalogItem = { slug: "", title: "", summary: "", description: "", imageId: null };
 
 export function Admin() {
+  const [authChecked, setAuthChecked] = useState(false);
   const [section, setSection] = useState<"items" | "pages" | "posts" | "appearance">("items");
+
+  useEffect(() => {
+    fetch("/api/editor/drafts", { method: "HEAD" })
+      .then((res) => {
+        if (res.status === 401) {
+          const redirect = encodeURIComponent(location.pathname + location.search);
+          window.location.href = `/.auth/login/github?redirect=${redirect}`;
+        } else {
+          setAuthChecked(true);
+        }
+      })
+      .catch(() => setAuthChecked(true));
+  }, []);
+
+  if (!authChecked) return <div className="shell"><p>Loading…</p></div>;
   return <div className="shell">
     <header className="topbar"><a className="brand admin-brand" href="/">Carly's Hand Crafted Crochet</a><nav><a href="/">View site</a> <a href="/.auth/logout">Sign out</a></nav></header>
     <main className="admin">
