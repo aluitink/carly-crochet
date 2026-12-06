@@ -1,6 +1,6 @@
 # Catalog CMS starter
 
-A small headless CMS and sample catalog for Azure Static Web Apps. Editors manage catalog items, pages, and blog posts as drafts, upload images, and publish content; the public storefront only reads published content. The sample contact address and design are placeholders.
+A small headless CMS and sample catalog for Azure Static Web Apps. Editors manage catalog items, pages, and blog posts as drafts, upload images, and publish content; the public storefront only reads published content. The sample contact address is a placeholder.
 
 ## Structure
 
@@ -63,7 +63,7 @@ On mobile, use **Show saved items**, **Show saved pages**, or **Show saved posts
 
 Pages have immutable slugs and are available at `/pages/{slug}` once published. Select **Include in menu** and set a menu order to add a page to the flat navigation; lower numbers appear first, with titles and slugs breaking ties. Menu changes take effect when the page is published. The existing home/catalog page and the blog link remain in the navigation. Published catalog items have individual pages at `/collection/{slug}`. Blog posts are listed at `/blog`, newest post date first, and each published post is available at `/blog/{slug}`.
 
-The **Appearance** tab in the editor lets editors choose a site-wide color palette. Saving applies the palette to the storefront immediately; the default is Sage. The homepage copy and layout are still defined in `src/storefront.tsx` and are not editable from the admin.
+The **Appearance** tab in the editor lets editors choose a site-wide color palette. Saving applies the palette to the storefront immediately; the default is Sage. The homepage highlights the first published catalog item with an image, or shows a graphic when none is available. The homepage copy and layout are still defined in `src/storefront.tsx` and are not editable from the admin.
 
 The shared image library opens in a scrollable dialog where editors can upload and select images for catalog items and post covers, or insert images with descriptions into page and post Markdown at the cursor. The library refreshes each time it opens. Visitors can click published images to view them larger and close the viewer with its button or Escape. Images are stored privately and served through the API. A public image is available only while referenced by published content; editors can preview uploaded images before publication. Uploads accept PNG, JPEG, or WebP signatures up to 10 MB. Unused uploads are not automatically deleted.
 

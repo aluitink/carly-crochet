@@ -49,8 +49,8 @@ export function Storefront() {
   const page = /^\/pages\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(path);
   const post = /^\/blog\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(path);
   const item = /^\/collection\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(path);
-  return <ImageViewerProvider><div className="shell">
-    <header className="topbar storefront-topbar" ref={headerRef}><a className="brand" href="/">FIELD <span>&</span> FORM</a>
+  return <ImageViewerProvider><div className="shell" id="top">
+    <header className="topbar storefront-topbar" ref={headerRef}><a className="brand" href="/" aria-label="Carly's Hand Crafted Crochet home"><span className="brand-mark" aria-hidden="true">CHCC</span><span className="brand-name">CARLY'S<small>HAND CRAFTED CROCHET</small></span></a>
       <button ref={menuButtonRef} className="menu-toggle" type="button" aria-label={menuOpen ? "Close menu" : "Open menu"}
         aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => setMenuOpen((open) => !open)}>
         <span aria-hidden="true">{menuOpen ? "×" : "☰"}</span>
@@ -68,7 +68,10 @@ export function Storefront() {
       : path === "/blog" || path === "/blog/" ? <Blog />
       : post?.[1] ? <PostView slug={post[1]} /> : item?.[1] ? <CatalogItemView slug={item[1]} />
       : <main className="collection"><h1>Page not found</h1></main>}
-    <footer>FIELD &amp; FORM <span>Thoughtful things, simply presented.</span></footer>
+    <footer className="storefront-footer">
+      <div><p className="footer-label">Made one stitch at a time.</p><div className="footer-brand">Carly's<br />Hand Crafted Crochet</div></div>
+      <div className="footer-end"><p>Come explore the collection.</p><a href="#top">Back to top ↑</a></div>
+    </footer>
   </div></ImageViewerProvider>;
 }
 
@@ -80,27 +83,41 @@ function Home() {
     cmsClient.catalog().then(setItems).catch((err: Error) => setError(err.message));
   }, []);
 
+  const featured = items?.find((item) => item.imageId);
+
   return <main>
       <section className="hero">
-        <p className="eyebrow">A considered collection</p>
-        <h1>Objects with a story.</h1>
-        <p>Explore our catalog and get in touch to ask about a piece.</p>
-        <a className="button" href="#collection">Explore the collection</a>
+        <div className="hero-copy">
+          <p className="eyebrow"><span aria-hidden="true">✳</span> Carly's Hand Crafted Crochet</p>
+          <h1>Made by hand,<br /><em>made to be loved.</em></h1>
+          <p>Explore Carly's crochet collection and get in touch to ask about a piece.</p>
+          <a className="button hero-button" href="#collection">Explore the collection <span aria-hidden="true">↗</span></a>
+        </div>
+        <div className="hero-visual">
+          <div className="hero-image">
+            {featured ? <img src={`/api/catalog/${encodeURIComponent(featured.slug)}/image`} alt={featured.title} />
+              : <div className="hero-image-placeholder" aria-hidden="true"><span>CHCC</span></div>}
+          </div>
+          <div className="hero-caption"><span>{featured ? "A closer look" : "The collection / No. 01"}</span><span>{featured ? featured.title : "Made one stitch at a time."}</span></div>
+          <span className="hero-stamp" aria-hidden="true">MADE<br />BY HAND <span>✳</span></span>
+        </div>
       </section>
       <section id="collection" className="collection">
-        <div className="section-heading"><div><p className="eyebrow">Made to be discovered</p><h2>The collection</h2></div></div>
+        <div className="collection-intro"><span>01 / THE COLLECTION</span><p>Crochet pieces to discover,<br />one stitch at a time.</p><span aria-hidden="true">↓</span></div>
+        <div className="section-heading"><div><p className="eyebrow">Made to be discovered</p><h2>The collection<span className="heading-period">.</span></h2></div>
+          {items && <p className="collection-count">{String(items.length).padStart(2, "0")} {items.length === 1 ? "piece" : "pieces"} to explore</p>}</div>
         {error && <p role="alert">Could not load the catalog: {error}</p>}
         {!items && !error && <p>Loading catalog…</p>}
         {items?.length === 0 && <p>No items have been published yet.</p>}
         <div className="grid">
-          {items?.map((item) => <article className="card" key={item.slug}>
+          {items?.map((item, index) => <article className="card" key={item.slug}>
             {item.imageId
               ? <ZoomImage src={`/api/catalog/${encodeURIComponent(item.slug)}/image`} alt={item.title} />
-              : <div className="image-placeholder">FIELD &amp; FORM</div>}
-            <div className="card-body"><h3>{item.title}</h3><p>{item.summary}</p>
+              : <div className="image-placeholder">CHCC</div>}
+            <div className="card-body"><div className="card-meta"><span>CHCC / COLLECTION</span><span>NO. {String(index + 1).padStart(2, "0")}</span></div><h3>{item.title}</h3><p>{item.summary}</p>
               <details><summary>View details</summary><div className="markdown"><ViewerMarkdown>{item.description}</ViewerMarkdown></div></details>
-              <a href={`/collection/${encodeURIComponent(item.slug)}`}>View item page</a><br />
-              <a href={`mailto:hello@example.com?subject=${encodeURIComponent(`Inquiry: ${item.title}`)}`}>Ask about this item →</a>
+              <div className="card-links"><a href={`/collection/${encodeURIComponent(item.slug)}`}>View item page <span aria-hidden="true">↗</span></a>
+              <a href={`mailto:hello@example.com?subject=${encodeURIComponent(`Inquiry: ${item.title}`)}`}>Ask about this item <span aria-hidden="true">→</span></a></div>
             </div>
           </article>)}
         </div>
@@ -114,7 +131,7 @@ function CatalogItemView({ slug }: { slug: string }) {
   useEffect(() => { cmsClient.catalogItem(slug).then(setItem).catch((err: Error) => setError(err.message)); }, [slug]);
   return <main className="collection">
     {error ? <p role="alert">Could not load catalog item: {error}</p> : !item ? <p>Loading catalog item…</p>
-      : <article><h1>{item.title}</h1><p>{item.summary}</p>
+      : <article className="content-article"><p className="eyebrow">The collection / A closer look</p><h1>{item.title}</h1><p className="article-lede">{item.summary}</p>
         {item.imageId && <ZoomImage className="post-image" src={`/api/catalog/${encodeURIComponent(item.slug)}/image`} alt={item.title} />}
         <div className="markdown"><ViewerMarkdown>{item.description}</ViewerMarkdown></div>
         <a href={`mailto:hello@example.com?subject=${encodeURIComponent(`Inquiry: ${item.title}`)}`}>Ask about this item →</a>
@@ -128,7 +145,7 @@ function PageView({ slug }: { slug: string }) {
   useEffect(() => { cmsClient.contentItem("pages", slug).then(setPage).catch((err: Error) => setError(err.message)); }, [slug]);
   return <main className="collection">
     {error ? <p role="alert">Could not load page: {error}</p> : !page ? <p>Loading page…</p>
-      : <article><h1>{page.title}</h1><div className="markdown"><ViewerMarkdown>{page.body}</ViewerMarkdown></div></article>}
+      : <article className="content-article"><p className="eyebrow">Carly's Hand Crafted Crochet</p><h1>{page.title}</h1><div className="markdown"><ViewerMarkdown>{page.body}</ViewerMarkdown></div></article>}
   </main>;
 }
 
@@ -137,7 +154,7 @@ function Blog() {
   const [error, setError] = useState("");
   useEffect(() => { cmsClient.content("posts").then(setPosts).catch((err: Error) => setError(err.message)); }, []);
   return <main className="collection">
-    <div className="section-heading"><h1>Blog</h1></div>
+    <div className="section-heading page-heading"><div><p className="eyebrow">Notes &amp; stories</p><h1>From the journal<span className="heading-period">.</span></h1></div></div>
     {error && <p role="alert">Could not load posts: {error}</p>}
     {!posts && !error && <p>Loading posts…</p>}
     {posts?.length === 0 && <p>No posts have been published yet.</p>}
@@ -156,7 +173,7 @@ function PostView({ slug }: { slug: string }) {
   useEffect(() => { cmsClient.contentItem("posts", slug).then(setPost).catch((err: Error) => setError(err.message)); }, [slug]);
   return <main className="collection">
     {error ? <p role="alert">Could not load post: {error}</p> : !post ? <p>Loading post…</p>
-      : <article><h1>{post.title}</h1><time dateTime={post.date}>{post.date}</time>
+      : <article className="content-article"><p className="eyebrow">Notes &amp; stories</p><h1>{post.title}</h1><time dateTime={post.date}>{post.date}</time>
         {post.imageId && <ZoomImage className="post-image" src={`/api/media/${encodeURIComponent(post.imageId)}`} alt={post.title} />}
         <div className="markdown"><ViewerMarkdown>{post.body}</ViewerMarkdown></div></article>}
   </main>;

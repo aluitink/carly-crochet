@@ -14,7 +14,7 @@ const emptyItem: CatalogItem = { slug: "", title: "", summary: "", description: 
 export function Admin() {
   const [section, setSection] = useState<"items" | "pages" | "posts" | "appearance">("items");
   return <div className="shell">
-    <header className="topbar"><a className="brand" href="/">FIELD <span>&</span> FORM</a><nav><a href="/">View site</a> <a href="/.auth/logout">Sign out</a></nav></header>
+    <header className="topbar"><a className="brand admin-brand" href="/">Carly's Hand Crafted Crochet</a><nav><a href="/">View site</a> <a href="/.auth/logout">Sign out</a></nav></header>
     <main className="admin">
       <p className="eyebrow">Content management</p><h1>Editor</h1>
       <nav className="actions editor-tabs" aria-label="Content type">
