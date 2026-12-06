@@ -101,7 +101,11 @@ function Home() {
             {featured ? <img src={`/api/catalog/${encodeURIComponent(featured.slug)}/image`} alt={featured.title} />
               : <div className="hero-image-placeholder" aria-hidden="true"><span>CHCC</span></div>}
           </div>
-          <div className="hero-caption"><span>{featured ? "A closer look" : "The collection / No. 01"}</span><span>{featured ? featured.title : "Made one stitch at a time."}</span></div>
+          <div className="hero-caption">
+            {featured
+              ? <a href={`/collection/${encodeURIComponent(featured.slug)}`}><span>A closer look</span><span>{featured.title}</span></a>
+              : <><span>The collection / No. 01</span><span>Made one stitch at a time.</span></>}
+          </div>
           <span className="hero-stamp" aria-hidden="true">MADE<br />BY HAND <span>✳</span></span>
         </div>
       </section>
