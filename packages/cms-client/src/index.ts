@@ -18,18 +18,18 @@ const writeHeaders = { "Content-Type": "application/json", "X-CMS-Request": "1" 
 
 export const cmsClient = {
   catalog: () => request<CatalogItem[]>("/api/catalog"),
-  drafts: () => request<SavedItem[]>("/api/admin/items"),
-  create: (item: CatalogItem) => request<SavedItem>("/api/admin/items", {
+  drafts: () => request<SavedItem[]>("/api/editor/items"),
+  create: (item: CatalogItem) => request<SavedItem>("/api/editor/items", {
     method: "POST", headers: writeHeaders, body: JSON.stringify(item),
   }),
-  save: (item: CatalogItem, etag: string) => request<SavedItem>(`/api/admin/items/${encodeURIComponent(item.slug)}`, {
+  save: (item: CatalogItem, etag: string) => request<SavedItem>(`/api/editor/items/${encodeURIComponent(item.slug)}`, {
     method: "PUT", headers: { ...writeHeaders, "If-Match": etag }, body: JSON.stringify(item),
   }),
   publish: (slug: string, etag: string, publish: boolean) => request<SavedItem>(
-    `/api/admin/items/${encodeURIComponent(slug)}/${publish ? "publish" : "unpublish"}`,
+    `/api/editor/items/${encodeURIComponent(slug)}/${publish ? "publish" : "unpublish"}`,
     { method: "POST", headers: { ...writeHeaders, "If-Match": etag } },
   ),
-  upload: (file: File) => request<{ id: string }>("/api/admin/images", {
+  upload: (file: File) => request<{ id: string }>("/api/editor/images", {
     method: "POST", headers: { "X-CMS-Request": "1", "Content-Type": file.type || "application/octet-stream" }, body: file,
   }),
 };

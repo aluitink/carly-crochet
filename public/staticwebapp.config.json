@@ -1,7 +1,7 @@
 {
   "platform": { "apiRuntime": "node:22" },
   "routes": [
-    { "route": "/api/admin/*", "allowedRoles": ["editor"] },
+    { "route": "/api/editor/*", "allowedRoles": ["editor"] },
     { "route": "/admin", "rewrite": "/index.html", "allowedRoles": ["editor"] },
     { "route": "/admin/*", "rewrite": "/index.html", "allowedRoles": ["editor"] }
   ],

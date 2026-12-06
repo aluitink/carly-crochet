@@ -100,7 +100,7 @@ export function Admin() {
               <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => {
                 const file = e.target.files?.[0]; if (file) void upload(file); e.target.value = "";
               }} /></label>
-            {item.imageId && <div><img className="preview-image" src={`/api/admin/images/${encodeURIComponent(item.imageId)}`} alt="Selected catalog image" />
+            {item.imageId && <div><img className="preview-image" src={`/api/editor/images/${encodeURIComponent(item.imageId)}`} alt="Selected catalog image" />
               <button type="button" className="text-button" disabled={busy} onClick={() => update({ imageId: null })}>Remove image</button></div>}
             <div className="actions"><button type="submit" disabled={busy}>Save draft</button>
               <button type="button" disabled={busy || !saved || dirty} onClick={() => void publish(true)}>Publish saved draft</button>

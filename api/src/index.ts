@@ -74,7 +74,7 @@ app.http("catalog", {
 });
 
 app.http("adminItems", {
-  methods: ["GET", "POST"], authLevel: "anonymous", route: "admin/items",
+  methods: ["GET", "POST"], authLevel: "anonymous", route: "editor/items",
   handler: route(async (request) => {
     if (request.method === "GET") return { jsonBody: await service().listDrafts() };
     return { status: 201, jsonBody: await service().create(await jsonBody(request)) };
@@ -82,14 +82,14 @@ app.http("adminItems", {
 });
 
 app.http("adminItem", {
-  methods: ["PUT"], authLevel: "anonymous", route: "admin/items/{slug}",
+  methods: ["PUT"], authLevel: "anonymous", route: "editor/items/{slug}",
   handler: route(async (request) => ({
     jsonBody: await service().save(request.params.slug ?? "", await jsonBody(request), revision(request)),
   }), true),
 });
 
 app.http("adminPublish", {
-  methods: ["POST"], authLevel: "anonymous", route: "admin/items/{slug}/{action}",
+  methods: ["POST"], authLevel: "anonymous", route: "editor/items/{slug}/{action}",
   handler: route(async (request) => {
     const action = request.params.action;
     if (action !== "publish" && action !== "unpublish") throw new CmsError(404, "Action not found.");
@@ -105,7 +105,7 @@ function imageType(bytes: Buffer): string | null {
 }
 
 app.http("uploadImage", {
-  methods: ["POST"], authLevel: "anonymous", route: "admin/images",
+  methods: ["POST"], authLevel: "anonymous", route: "editor/images",
   handler: route(async (request) => {
     const declaredLength = Number(request.headers.get("content-length"));
     if (declaredLength > 2 * 1024 * 1024) throw new CmsError(413, "Images must be at most 2 MB.");
@@ -139,7 +139,7 @@ async function image(id: string): Promise<HttpResponseInit> {
 }
 
 app.http("adminImage", {
-  methods: ["GET"], authLevel: "anonymous", route: "admin/images/{id}",
+  methods: ["GET"], authLevel: "anonymous", route: "editor/images/{id}",
   handler: route(async (request) => image(request.params.id ?? ""), true),
 });
 

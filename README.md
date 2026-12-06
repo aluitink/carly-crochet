@@ -76,3 +76,5 @@ Static Web Apps application settings can also be present in preview environments
 This is a foundational slice, not a finished production CMS: there is no delete, media cleanup, search, pagination, audit history, scheduled publishing, or customizable editor field registry. Listing reads each stored item and is intended for small catalogs. Configure backup and recovery before using it for important content. Changes to content schemas may require data migrations.
 
 The API trusts the Static Web Apps authentication gateway to supply `x-ms-client-principal`; do not expose the Functions host directly or trust that header from an untrusted proxy. Admin mutations require a custom request header as CSRF protection; do not enable permissive cross-origin API access. Markdown is rendered without raw HTML.
+
+Editor API endpoints use `/api/editor/*`; `/admin` remains the editor page. Integrations using the former `/api/admin/*` paths must update their URLs.

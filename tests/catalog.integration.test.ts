@@ -22,6 +22,8 @@ import "../api/src/index";
 import { catalogItemSchema } from "../packages/catalog-model/src/index";
 import { ContentService } from "../packages/cms-core/src/index";
 import { BlobDocumentStore } from "../packages/cms-azure-storage/src/index";
+import { cmsClient } from "../packages/cms-client/src/index";
+import staticWebAppConfig from "../public/staticwebapp.config.json";
 
 let processHandle: ChildProcess | undefined;
 let directory = "";
@@ -79,6 +81,36 @@ async function invoke(name: string, init: ConstructorParameters<typeof HttpReque
 }
 
 describe("catalog with Azure Blob Storage", () => {
+  it("routes editor requests to registered functions behind the editor role", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}"));
+    try {
+      await cmsClient.drafts();
+      await cmsClient.create(item);
+      await cmsClient.save(item, '"revision"');
+      await cmsClient.publish(item.slug, '"revision"', true);
+      await cmsClient.publish(item.slug, '"revision"', false);
+      await cmsClient.upload(new File(["image"], "image.png"));
+
+      for (const [url, init] of fetchMock.mock.calls) {
+        expect(typeof url).toBe("string");
+        const path = String(url);
+        expect(path.startsWith("/api/editor/")).toBe(true);
+        const method = init?.method ?? "GET";
+        const matches = [...registered.values()].some(({ route, methods }) => {
+          if (!route || !methods) return false;
+          const pattern = new RegExp(`^/api/${route.replace(/\{[^}]+\}/g, "[^/]+")}$`);
+          return pattern.test(path) && methods.some((candidate) => candidate === method);
+        });
+        expect(matches).toBe(true);
+      }
+
+      expect(registered.get("adminImage")?.route).toBe("editor/images/{id}");
+      expect(staticWebAppConfig.routes).toContainEqual({ route: "/api/editor/*", allowedRoles: ["editor"] });
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
   it("keeps drafts private, publishes snapshots, and rejects stale writes", async () => {
     const service = new ContentService(catalogItemSchema, new BlobDocumentStore(connection, catalogItemSchema));
     const created = await service.create(item);
